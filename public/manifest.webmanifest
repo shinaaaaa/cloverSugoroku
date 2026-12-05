@@ -1,0 +1,17 @@
+{
+  "name": "CLOVER ROOM — ローグライクすごろく",
+  "short_name": "CLOVER ROOM",
+  "description": "閉店後の地下部屋でダイスと盤面シナジーを組むローグライクすごろく",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050806",
+  "theme_color": "#08100c",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
