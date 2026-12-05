@@ -1,11 +1,12 @@
-import type { GameEffect, RelicDefinition, SynergyTag } from '../../types/game';
+import type { GameEffect, RelicDefinition } from '../../types/game';
 import { getRelicNumberState, getSelfRelic, round2 } from '../helpers';
 
-/**
- * ミミックチャーム用：自身の右隣（slotIndex + 1）にある有効レリックを探して再発動エフェクトを返す
- */
 function retriggerRightNeighbor(
-  relics: readonly { readonly instanceId: string; readonly slotIndex: number; readonly isDisabled: boolean }[],
+  relics: readonly {
+    readonly instanceId: string;
+    readonly slotIndex: number;
+    readonly isDisabled: boolean;
+  }[],
   selfInstanceId: string,
   triggerDepth: number,
 ): readonly GameEffect[] {
@@ -26,25 +27,21 @@ function retriggerRightNeighbor(
 }
 
 export const hazardAndChainRelics: readonly RelicDefinition[] = [
-  // ==========================================================================
-  // 🩸 ハザード・呪い・自壊救済軸（6種）
-  // ==========================================================================
   {
     id: 'relic_obsidian_heart',
-    name: '黒曜石の心臓',
-    description:
-      '『hazard』タグを持つマスに停止するたび、永続倍率ボーナスが+0.45x成長（初期+0.3x）しつつ+30🪙を逆噴射獲得！毎ターン開始時に蓄積倍率を加算！',
-    flavorText: '傷つくたびに黒曜石は熱を帯び、痛みを純粋な倍率へと鍛え上げる。',
+    name: '黒曜石の破片',
+    description: 'ハザード停止時、永続で +0.55x 成長し +28🪙',
+    flavorText: '火山ガラスの剥片。外科用メスより鋭く、踏んだ痛みをそのまま記録する。',
     rarity: 'rare',
     iconKey: 'heart_crack',
     shopTicketPrice: 6,
-    sellCoinValue: 70,
+    sellCoinValue: 55,
     tags: ['hazard', 'multiplier'],
-    initialState: { multBonus: 0.3 },
+    initialState: { multBonus: 0 },
     hooks: {
       ON_TURN_START: (ctx) => {
         const self = getSelfRelic(ctx);
-        const bonus = round2(getRelicNumberState(self, 'multBonus', 0.3));
+        const bonus = round2(getRelicNumberState(self, 'multBonus', 0));
         if (bonus <= 0) return [];
         return [{ type: 'ADD_TURN_MULT', delta: bonus }];
       },
@@ -54,32 +51,29 @@ export const hazardAndChainRelics: readonly RelicDefinition[] = [
           return [];
         }
         return [
-          { type: 'UPDATE_SELF_STATE', key: 'multBonus', operation: 'add', value: 0.45 },
-          { type: 'ADD_TURN_MULT', delta: 0.45 },
-          { type: 'ADD_COINS', amount: 30, applyMultiplier: true },
-          { type: 'EMIT_CALLOUT', message: 'OBSIDIAN PULSE +0.45x!', tone: 'jackpot' },
+          { type: 'UPDATE_SELF_STATE', key: 'multBonus', operation: 'add', value: 0.55 },
+          { type: 'ADD_TURN_MULT', delta: 0.55 },
+          { type: 'ADD_COINS', amount: 28, applyMultiplier: true },
         ];
       },
     },
   },
   {
     id: 'relic_scapegoat_bone',
-    name: '身代わりの白骨チャーム',
-    description:
-      '【救済】ノルマ未達でゲームオーバーになる瞬間、1度だけ発動！不足分の借金を完全帳消しにして強制突破し、+60🪙を残して自壊する！',
-    flavorText: '『CloverPit』の鉄則——命が惜しければ、白い骨を懐に忍ばせておけ。',
+    name: '乾いた距骨',
+    description: 'ノルマ未達時、一度だけ砕けて突破扱いにする',
+    flavorText: '羊の足首の骨（アストラガルス）。紀元前の人類が最初に作ったサイコロの原型。',
     rarity: 'uncommon',
     iconKey: 'shield',
     shopTicketPrice: 4,
-    sellCoinValue: 45,
+    sellCoinValue: 35,
     tags: ['hazard', 'clover'],
     hooks: {
       ON_QUOTA_CHECK: (ctx) => {
         if (ctx.payload.isCleared || ctx.state.round.quotaWaived) return [];
         return [
           { type: 'WAIVE_QUOTA_SHORTFALL' },
-          { type: 'ADD_COINS', amount: 60, applyMultiplier: false },
-          { type: 'EMIT_CALLOUT', message: 'SAVED BY THE BONE!!', tone: 'jackpot' },
+          { type: 'EMIT_CALLOUT', message: 'BONE SHATTERED', tone: 'warning' },
           { type: 'DESTROY_SELF_RELIC' },
         ];
       },
@@ -87,26 +81,21 @@ export const hazardAndChainRelics: readonly RelicDefinition[] = [
   },
   {
     id: 'relic_chloe_iou_contract',
-    name: 'クロエの血判借用書',
-    description:
-      '【呪い救済】毎ラウンド開始時に利子として15🪙を奪われるが、ノルマ未達になった瞬間にクロエが借金を帳消し免除し、+3🎟️を残して自壊する！',
-    flavorText: '「まだ潰れてもらっちゃ困るわ♡ もっとたっぷり搾り取るんだから」',
+    name: '白紙の借用書',
+    description: '毎ラウンド開始時 -20🪙。破産時に砕けて +2🎟️ と免除。',
+    flavorText: '金額欄だけが空欄になった古い定型文の念書。',
     rarity: 'cursed',
-    iconKey: 'scroll',
+    iconKey: 'skull',
     shopTicketPrice: 1,
-    sellCoinValue: 15,
-    tags: ['cursed', 'hazard', 'clover'],
+    sellCoinValue: 5,
+    tags: ['cursed', 'hazard'],
     hooks: {
-      ON_ROUND_START: () => [
-        { type: 'LOSE_COINS', amount: 15 },
-        { type: 'EMIT_CALLOUT', message: 'IOU FEE -15🪙', tone: 'warning' },
-      ],
+      ON_ROUND_START: () => [{ type: 'LOSE_COINS', amount: 20 }],
       ON_QUOTA_CHECK: (ctx) => {
         if (ctx.payload.isCleared || ctx.state.round.quotaWaived) return [];
         return [
           { type: 'WAIVE_QUOTA_SHORTFALL' },
-          { type: 'ADD_TICKETS', amount: 3 },
-          { type: 'EMIT_CALLOUT', message: 'CHLOÉ BAILOUT♡ +3🎟️', tone: 'jackpot' },
+          { type: 'ADD_TICKETS', amount: 2 },
           { type: 'DESTROY_SELF_RELIC' },
         ];
       },
@@ -114,217 +103,175 @@ export const hazardAndChainRelics: readonly RelicDefinition[] = [
   },
   {
     id: 'relic_glass_hourglass',
-    name: 'ガラスの砂時計',
-    description:
-      '【耐久3回】毎ターン開始時、残りダイスロール回数を+1回増やし、ターン倍率+0.5xを加算する！3回発動するとガラスが砕けて自壊する。',
-    flavorText: '砕け散るまでの3分間だけ、時間はあなたの味方をする。',
+    name: 'ヒビ入り砂時計',
+    description: 'ラウンド開始時 ロール+1（2回で自壊）',
+    flavorText: 'くびれが広がって砂が倍の速さで落ちる不良品のガラス時計。',
     rarity: 'uncommon',
     iconKey: 'hourglass',
     shopTicketPrice: 4,
-    sellCoinValue: 35,
-    tags: ['food', 'lap'],
-    maxUses: 3,
+    sellCoinValue: 20,
+    maxUses: 2,
+    tags: ['chain'],
     hooks: {
-      ON_TURN_START: () => [
-        { type: 'MODIFY_ROLLS_REMAINING', delta: 1 },
-        { type: 'ADD_TURN_MULT', delta: 0.5 },
-        { type: 'EMIT_CALLOUT', message: 'HOURGLASS +1 ROLL!', tone: 'positive' },
-      ],
+      ON_ROUND_START: () => [{ type: 'MODIFY_ROLLS_REMAINING', delta: 1 }],
     },
   },
   {
     id: 'relic_cursed_demon_mask',
-    name: '狂乱の悪魔仮面',
-    description:
-      '【呪い】毎ターン開始時に10🪙を失う代償として、毎ターン無条件でターン倍率を×2.0乗算する破格の劇薬チャーム！',
-    flavorText: '被ったが最後、小銭を燃やし尽くすまで笑いが止まらない。',
+    name: '鉛の仮面',
+    description: '毎ターン ×2.1。ただし毎ロール後に所持金の12%を失う。',
+    flavorText: '中世の演劇で使われた重い鉛白塗りの面。被り続けると毒が回る。',
     rarity: 'cursed',
     iconKey: 'skull',
     shopTicketPrice: 1,
-    sellCoinValue: 15,
-    tags: ['cursed', 'multiplier', 'hazard'],
+    sellCoinValue: 0,
+    tags: ['cursed', 'multiplier'],
     hooks: {
-      ON_TURN_START: () => [
-        { type: 'LOSE_COINS', amount: 10 },
-        { type: 'MULTIPLY_TURN_MULT', factor: 2.0 },
-      ],
+      ON_TURN_START: () => [{ type: 'MULTIPLY_TURN_MULT', factor: 2.1 }],
+      ON_TURN_END: (ctx) => {
+        const drain = Math.max(6, Math.floor(ctx.state.player.coins * 0.12));
+        return [{ type: 'LOSE_COINS', amount: drain }];
+      },
     },
   },
   {
     id: 'relic_phoenix_ash_urn',
-    name: '不死鳥の灰壺',
-    description:
-      'レリック自壊やマス破壊（ON_ITEM_DESTROYED）が起きるたび、+80🪙＆+2🎟️を獲得し永続XMultが+0.5上昇（初期×1.25）！マス停止時に乗算発動！',
-    flavorText: '壊れたチャームや瓦礫の灰から、黄金の翼が蘇る。',
-    rarity: 'epic',
+    name: '灰皿の吸い殻',
+    description: 'レリックかマスが破壊されるたび ×1.5 成長（永続基礎倍率+0.35x）',
+    flavorText: '何かが燃え尽きた後にだけ増えるアルミ灰皿の山。',
+    rarity: 'rare',
     iconKey: 'flame',
-    shopTicketPrice: 9,
-    sellCoinValue: 110,
-    tags: ['hazard', 'food', 'multiplier'],
-    initialState: { multFactor: 1.25 },
+    shopTicketPrice: 6,
+    sellCoinValue: 55,
+    tags: ['hazard', 'multiplier'],
+    initialState: { stacks: 0 },
     hooks: {
       ON_ITEM_DESTROYED: () => [
-        { type: 'ADD_COINS', amount: 80, applyMultiplier: true },
-        { type: 'ADD_TICKETS', amount: 2 },
-        { type: 'UPDATE_SELF_STATE', key: 'multFactor', operation: 'add', value: 0.5 },
-        { type: 'EMIT_CALLOUT', message: 'PHOENIX REBORN +0.5x!!', tone: 'jackpot' },
+        { type: 'UPDATE_SELF_STATE', key: 'stacks', operation: 'add', value: 1 },
+        { type: 'ADD_ROUND_MULT', delta: 0.35 },
       ],
-      ON_TILE_LAND: (ctx) => {
+      ON_ROUND_START: (ctx) => {
         const self = getSelfRelic(ctx);
-        const factor = round2(getRelicNumberState(self, 'multFactor', 1.25));
-        if (factor <= 1) return [];
-        return [{ type: 'MULTIPLY_TURN_MULT', factor }];
+        const s = getRelicNumberState(self, 'stacks', 0);
+        if (s <= 0) return [];
+        return [{ type: 'ADD_ROUND_MULT', delta: round2(s * 0.35) }];
       },
     },
   },
-
-  // ==========================================================================
-  // ⚡ 配置順・リトリガー（連鎖）軸（5種）
-  // ==========================================================================
   {
     id: 'relic_mimic_charm',
-    name: 'ミミック・チャーム',
-    description:
-      '【配置重要】自身のすぐ右隣（slotIndex + 1）に配置されているレリックをコピー再発動させる！（ターン開始・ロール確定・マス停止・周回時）',
-    flavorText: '隣に置かれた宝石の輝きを、寸分違わず模倣する鏡面の小箱。',
+    name: 'カーボン複写紙',
+    description: '右隣のレリックをもう一度発動させる',
+    flavorText: '領収書の控えを作る黒い感圧複写紙。右下に置いた紙にしか写らない。',
     rarity: 'epic',
-    iconKey: 'copy',
+    iconKey: 'repeat',
     shopTicketPrice: 9,
-    sellCoinValue: 110,
+    sellCoinValue: 90,
     tags: ['chain'],
     hooks: {
-      ON_TURN_START: (ctx) => {
-        if (ctx.selfSource.kind !== 'relic') return [];
-        return retriggerRightNeighbor(
-          ctx.state.player.relics,
-          ctx.selfSource.instanceId,
-          ctx.triggerDepth,
-        );
-      },
-      ON_DICE_ROLLED: (ctx) => {
-        if (ctx.selfSource.kind !== 'relic') return [];
-        return retriggerRightNeighbor(
-          ctx.state.player.relics,
-          ctx.selfSource.instanceId,
-          ctx.triggerDepth,
-        );
-      },
-      ON_TILE_LAND: (ctx) => {
-        if (ctx.selfSource.kind !== 'relic') return [];
-        return retriggerRightNeighbor(
-          ctx.state.player.relics,
-          ctx.selfSource.instanceId,
-          ctx.triggerDepth,
-        );
-      },
-      ON_LAP_COMPLETE: (ctx) => {
-        if (ctx.selfSource.kind !== 'relic') return [];
-        return retriggerRightNeighbor(
-          ctx.state.player.relics,
-          ctx.selfSource.instanceId,
-          ctx.triggerDepth,
-        );
-      },
+      ON_TURN_START: (ctx) =>
+        ctx.selfSource.kind === 'relic'
+          ? retriggerRightNeighbor(
+              ctx.state.player.relics,
+              ctx.selfSource.instanceId,
+              ctx.triggerDepth,
+            )
+          : [],
+      ON_DICE_ROLLED: (ctx) =>
+        ctx.selfSource.kind === 'relic'
+          ? retriggerRightNeighbor(
+              ctx.state.player.relics,
+              ctx.selfSource.instanceId,
+              ctx.triggerDepth,
+            )
+          : [],
+      ON_TILE_LAND: (ctx) =>
+        ctx.selfSource.kind === 'relic'
+          ? retriggerRightNeighbor(
+              ctx.state.player.relics,
+              ctx.selfSource.instanceId,
+              ctx.triggerDepth,
+            )
+          : [],
     },
   },
   {
     id: 'relic_echo_bell',
-    name: '反響の真鍮ベル',
-    description:
-      '盤面のマスに停止（ON_TILE_LAND）した時、その停止マスの効果をもう1回追加で再発動（リトリガー）させる！',
-    flavorText: 'ゴォン……と二度鳴る鐘の音が、報酬も惨劇も二倍に増幅する。',
+    name: '音叉',
+    description: '残りロールが1（最終ロール）の時のみ、停止マスを2回再発動',
+    flavorText: '440HzのA音を鳴らす鋼鉄の二股棒。追い詰められた静寂でだけよく響く。',
     rarity: 'rare',
-    iconKey: 'bell',
+    iconKey: 'repeat',
     shopTicketPrice: 6,
-    sellCoinValue: 70,
+    sellCoinValue: 60,
     tags: ['chain'],
     hooks: {
       ON_TILE_LAND: (ctx) => {
-        if (ctx.triggerDepth > 1) return [];
+        if (ctx.triggerDepth > 1 || ctx.state.round.rollsRemaining !== 0) {
+          return [];
+        }
         return [
           {
             type: 'RETRIGGER_TILE',
             targetTileInstanceId: ctx.payload.tile.instanceId,
-            times: 1,
+            times: 2,
           },
-          { type: 'EMIT_CALLOUT', message: 'ECHO RETRIGGER!', tone: 'positive' },
         ];
       },
     },
   },
   {
     id: 'relic_neon_amplifier',
-    name: 'ネオン真空管アンプ',
-    description:
-      '【右端配置推奨！】マス停止時、このレリックより『左側』にあるレリック1個につき+0.25を1.0に加えた倍率（最大×2.25！）でターン倍率を乗算する！',
-    flavorText: '左で積み上げた加算倍率を、右端の真空管で一気にオーバーロードさせろ！',
+    name: '真空管アンプ',
+    description: '既に倍率が ×2.0 以上の時、さらに ×1.65（未満なら無音）',
+    flavorText: '入力信号が閾値を超えない限り増幅を始めない古いギターアンプ。',
     rarity: 'rare',
     iconKey: 'zap',
     shopTicketPrice: 6,
-    sellCoinValue: 70,
-    tags: ['multiplier', 'chain', 'machine'],
+    sellCoinValue: 60,
+    tags: ['multiplier', 'machine'],
     hooks: {
       ON_TILE_LAND: (ctx) => {
-        const self = getSelfRelic(ctx);
-        if (!self) {
-          return [{ type: 'MULTIPLY_TURN_MULT', factor: 1.25 }];
-        }
-        const sorted = [...ctx.state.player.relics].sort((a, b) => a.slotIndex - b.slotIndex);
-        const leftCount = Math.max(
-          0,
-          sorted.findIndex((r) => r.instanceId === self.instanceId),
-        );
-        const factor = round2(1.0 + Math.max(1, leftCount) * 0.25);
-        return [{ type: 'MULTIPLY_TURN_MULT', factor }];
+        if (ctx.state.round.turnMultiplier < 2.0) return [];
+        return [{ type: 'MULTIPLY_TURN_MULT', factor: 1.65 }];
       },
     },
   },
   {
     id: 'relic_chain_dynamo',
-    name: '連鎖ダイナモ',
-    description:
-      'いずれかのマス効果が発動完了（ON_TILE_TRIGGERED）するたび、通過・停止・再発動を問わず毎回ターン倍率+0.2x＆+6🪙を加算！',
-    flavorText: 'ゲートを潜り、ベルが鳴り、コイルが弾けるたび発電機の針が振り切れる！',
-    rarity: 'uncommon',
+    name: '自転車のダイナモ',
+    description: 'マスが発動するたび +0.18x',
+    flavorText: 'タイヤの横に押し当てて発電するライト。漕ぎ続けないとすぐ消える。',
+    rarity: 'epic',
     iconKey: 'zap',
-    shopTicketPrice: 4,
-    sellCoinValue: 45,
-    tags: ['chain', 'machine', 'multiplier'],
+    shopTicketPrice: 9,
+    sellCoinValue: 85,
+    tags: ['chain', 'multiplier', 'machine'],
     hooks: {
-      ON_TILE_TRIGGERED: () => [
-        { type: 'ADD_TURN_MULT', delta: 0.2 },
-        { type: 'ADD_COINS', amount: 6, applyMultiplier: true },
-      ],
+      ON_TILE_TRIGGERED: (ctx) => {
+        if (ctx.triggerDepth > 3) return [];
+        return [{ type: 'ADD_TURN_MULT', delta: 0.18 }];
+      },
     },
   },
   {
     id: 'relic_jackpot_prism',
-    name: 'プリズム・コア',
-    description:
-      '【右端配置推奨！】マス停止時、装備中レリック全体が持つ『異なるシナジータグの種類数 × 0.15 + 1.2』でターン倍率を豪快に乗算する！',
-    flavorText: 'あらゆる欲望と戦術が一点で交差する時、虹色のジャックポットが炸裂する。',
+    name: '分光プリズム',
+    description: '装備レリックが6枠満杯の時 ×2.2、5枠以下なら ×0.85',
+    flavorText: 'ニュートンが白色光を7色に分けた三角ガラス。欠けた波長があると濁る。',
     rarity: 'legendary',
-    iconKey: 'sparkles',
+    iconKey: 'gem',
     shopTicketPrice: 12,
-    sellCoinValue: 160,
-    tags: ['multiplier', 'chain', 'clover'],
+    sellCoinValue: 130,
+    tags: ['multiplier', 'chain'],
     hooks: {
-      ON_TILE_LAND: (ctx) => {
-        const uniqueTags = new Set<SynergyTag>();
-        for (const r of ctx.state.player.relics) {
-          if (r.isDisabled) continue;
-          const def = ctx.registry.relics[r.definitionId];
-          if (def) {
-            for (const tag of def.tags) {
-              uniqueTags.add(tag);
-            }
-          }
+      ON_TURN_START: (ctx) => {
+        if (
+          ctx.state.player.relics.length >= ctx.state.player.maxRelicSlots
+        ) {
+          return [{ type: 'MULTIPLY_TURN_MULT', factor: 2.2 }];
         }
-        const factor = round2(1.2 + uniqueTags.size * 0.15);
-        return [
-          { type: 'MULTIPLY_TURN_MULT', factor },
-          { type: 'EMIT_CALLOUT', message: `PRISM ×${factor}!`, tone: 'jackpot' },
-        ];
+        return [{ type: 'MULTIPLY_TURN_MULT', factor: 0.85 }];
       },
     },
   },

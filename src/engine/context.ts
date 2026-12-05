@@ -61,14 +61,14 @@ export interface EngineContext {
 
 /** 標準ノルマ推移フォールバックテーブル（GAME_RULES.md 準拠） */
 const DEFAULT_ROUND_PROGRESSION: readonly RoundProgressionConfig[] = [
-  { roundNumber: 1, targetCoins: 100, baseMaxRolls: 5, clearRewardTickets: 3, isBossRound: false },
-  { roundNumber: 2, targetCoins: 240, baseMaxRolls: 5, clearRewardTickets: 3, isBossRound: false },
-  { roundNumber: 3, targetCoins: 550, baseMaxRolls: 5, clearRewardTickets: 5, isBossRound: true },
-  { roundNumber: 4, targetCoins: 1200, baseMaxRolls: 5, clearRewardTickets: 3, isBossRound: false },
-  { roundNumber: 5, targetCoins: 2600, baseMaxRolls: 5, clearRewardTickets: 3, isBossRound: false },
-  { roundNumber: 6, targetCoins: 5800, baseMaxRolls: 5, clearRewardTickets: 5, isBossRound: true },
-  { roundNumber: 7, targetCoins: 12500, baseMaxRolls: 5, clearRewardTickets: 3, isBossRound: false },
-  { roundNumber: 8, targetCoins: 28000, baseMaxRolls: 5, clearRewardTickets: 6, isBossRound: true },
+  { roundNumber: 1, targetCoins: 65, baseMaxRolls: 5, clearRewardTickets: 1, isBossRound: false },
+  { roundNumber: 2, targetCoins: 220, baseMaxRolls: 5, clearRewardTickets: 1, isBossRound: false },
+  { roundNumber: 3, targetCoins: 680, baseMaxRolls: 5, clearRewardTickets: 2, isBossRound: true },
+  { roundNumber: 4, targetCoins: 2100, baseMaxRolls: 5, clearRewardTickets: 1, isBossRound: false },
+  { roundNumber: 5, targetCoins: 6400, baseMaxRolls: 5, clearRewardTickets: 1, isBossRound: false },
+  { roundNumber: 6, targetCoins: 20000, baseMaxRolls: 5, clearRewardTickets: 2, isBossRound: true },
+  { roundNumber: 7, targetCoins: 62000, baseMaxRolls: 5, clearRewardTickets: 1, isBossRound: false },
+  { roundNumber: 8, targetCoins: 190000, baseMaxRolls: 5, clearRewardTickets: 3, isBossRound: true },
 ];
 
 /** 浮動小数点誤差を丸めるヘルパー */

@@ -33,7 +33,11 @@ export function generateTileDraftOptions(
 ): TileDefId[] {
   const allTiles = Object.values(ctx.registry.tiles);
   let pool = allTiles.filter(
-    (t) => !t.isOverwriteProtected && t.category !== 'start'
+    (t) =>
+      !t.isOverwriteProtected &&
+      t.category !== 'start' &&
+      t.id !== 'tile_dusty_floor' &&
+      t.id !== 'tile_mold_stain',
   );
   if (pool.length === 0) {
     pool = allTiles.filter((t) => !t.isOverwriteProtected);

@@ -327,7 +327,7 @@ describe('GameDataRegistry & Master Data Validation', () => {
     expect(initialDiceLoadout).toEqual(['dice_standard']);
     expect(defaultRegistry.dice[initialDiceLoadout[0]]).toBeDefined();
 
-    expect(initialConsumables).toEqual(['cons_clover_tea', 'cons_loaded_dice']);
+    expect(initialConsumables).toEqual(['cons_clover_tea']);
     for (const cid of initialConsumables) {
       expect(defaultRegistry.consumables[cid]).toBeDefined();
     }
@@ -336,7 +336,7 @@ describe('GameDataRegistry & Master Data Validation', () => {
   it('validates Round 1-8 progression table and Endless scaling helper', () => {
     expect(roundProgression).toHaveLength(8);
     expect(roundProgression.map((r) => r.targetCoins)).toEqual([
-      100, 240, 550, 1200, 2600, 5800, 12500, 28000,
+      65, 220, 680, 2100, 6400, 20000, 62000, 190000,
     ]);
     expect(roundProgression.filter((r) => r.isBossRound).map((r) => r.roundNumber)).toEqual([
       3, 6, 8,
@@ -348,7 +348,7 @@ describe('GameDataRegistry & Master Data Validation', () => {
 
     const r9 = getRoundProgressionForRound(9);
     expect(r9.roundNumber).toBe(9);
-    expect(r9.targetCoins).toBe(Math.round((28000 * 2.4) / 100) * 100);
+    expect(r9.targetCoins).toBe(Math.round((190000 * 2.8) / 100) * 100);
     expect(r9.baseMaxRolls).toBe(5);
   });
 

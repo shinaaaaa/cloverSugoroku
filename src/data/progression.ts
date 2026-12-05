@@ -6,86 +6,84 @@ import {
   type TileDefId,
 } from '../types/game';
 
-/** ラン開始時の初期所持コイン */
-export const INITIAL_PLAYER_COINS = 30;
+/** ラン開始時の初期所持コイン（0から開始） */
+export const INITIAL_PLAYER_COINS = 0;
 
 /** ラン開始時の初期所持クローバーチケット */
-export const INITIAL_PLAYER_TICKETS = 3;
+export const INITIAL_PLAYER_TICKETS = 2;
 
-/** 基本コインマスのデフォルトID（タイル破壊時の戻し先等） */
-export const DEFAULT_BASIC_COIN_TILE_ID: TileDefId = 'tile_coin_pouch';
+/** タイル破壊時などの戻し先（空き床） */
+export const DEFAULT_BASIC_COIN_TILE_ID: TileDefId = 'tile_dusty_floor';
 
 /** スタート兼PAYDAYマスの固定ID（index 0 専用） */
 export const START_PAYDAY_TILE_ID: TileDefId = 'tile_start_payday';
 
 /**
  * 標準ノルマ推移テーブル（Round 1〜8）
- * GAME_RULES.md の仕様テーブルに完全準拠
+ * シナジーと盤面圧縮を組まなければ中盤以降で確実に破綻する急勾配設計。
  */
 export const roundProgression: readonly RoundProgressionConfig[] = [
   {
     roundNumber: 1,
-    targetCoins: 100,
+    targetCoins: 65,
     baseMaxRolls: GAME_RULES_CONSTANTS.BASE_ROLLS_PER_ROUND,
-    clearRewardTickets: 3,
+    clearRewardTickets: 1,
     isBossRound: false,
   },
   {
     roundNumber: 2,
-    targetCoins: 240,
+    targetCoins: 220,
     baseMaxRolls: GAME_RULES_CONSTANTS.BASE_ROLLS_PER_ROUND,
-    clearRewardTickets: 3,
+    clearRewardTickets: 1,
     isBossRound: false,
   },
   {
     roundNumber: 3,
-    targetCoins: 550,
+    targetCoins: 680,
     baseMaxRolls: GAME_RULES_CONSTANTS.BASE_ROLLS_PER_ROUND,
-    clearRewardTickets: 5,
+    clearRewardTickets: 2,
     isBossRound: true,
   },
   {
     roundNumber: 4,
-    targetCoins: 1200,
+    targetCoins: 2100,
     baseMaxRolls: GAME_RULES_CONSTANTS.BASE_ROLLS_PER_ROUND,
-    clearRewardTickets: 3,
+    clearRewardTickets: 1,
     isBossRound: false,
   },
   {
     roundNumber: 5,
-    targetCoins: 2600,
+    targetCoins: 6400,
     baseMaxRolls: GAME_RULES_CONSTANTS.BASE_ROLLS_PER_ROUND,
-    clearRewardTickets: 3,
+    clearRewardTickets: 1,
     isBossRound: false,
   },
   {
     roundNumber: 6,
-    targetCoins: 5800,
+    targetCoins: 20000,
     baseMaxRolls: GAME_RULES_CONSTANTS.BASE_ROLLS_PER_ROUND,
-    clearRewardTickets: 5,
+    clearRewardTickets: 2,
     isBossRound: true,
   },
   {
     roundNumber: 7,
-    targetCoins: 12500,
+    targetCoins: 62000,
     baseMaxRolls: GAME_RULES_CONSTANTS.BASE_ROLLS_PER_ROUND,
-    clearRewardTickets: 3,
+    clearRewardTickets: 1,
     isBossRound: false,
   },
   {
     roundNumber: 8,
-    targetCoins: 28000,
+    targetCoins: 190000,
     baseMaxRolls: GAME_RULES_CONSTANTS.BASE_ROLLS_PER_ROUND,
-    clearRewardTickets: 6,
+    clearRewardTickets: 3,
     isBossRound: true,
   },
 ] as const;
 
-/**
- * 任意のラウンド番号（第9ラウンド以降のエンドレスモード含む）の進行設定を算出するヘルパー
- * Round 9以降は前ラウンド目標 × 2.4（百単位丸め）、3ラウンド周期でボス発生
- */
-export function getRoundProgressionForRound(roundNumber: number): RoundProgressionConfig {
+export function getRoundProgressionForRound(
+  roundNumber: number,
+): RoundProgressionConfig {
   const clamped = Math.max(1, Math.floor(roundNumber));
   const preset = roundProgression.find((cfg) => cfg.roundNumber === clamped);
   if (preset) {
@@ -94,58 +92,52 @@ export function getRoundProgressionForRound(roundNumber: number): RoundProgressi
 
   let target = roundProgression[roundProgression.length - 1].targetCoins;
   for (let r = GAME_RULES_CONSTANTS.STANDARD_FINAL_ROUND + 1; r <= clamped; r++) {
-    target = Math.round((target * 2.4) / 100) * 100;
+    target = Math.round((target * 2.8) / 100) * 100;
   }
 
-  const isEndlessBoss = (clamped - GAME_RULES_CONSTANTS.STANDARD_FINAL_ROUND) % 3 === 0;
+  const isEndlessBoss =
+    (clamped - GAME_RULES_CONSTANTS.STANDARD_FINAL_ROUND) % 3 === 0;
   return {
     roundNumber: clamped,
     targetCoins: target,
     baseMaxRolls: GAME_RULES_CONSTANTS.BASE_ROLLS_PER_ROUND,
-    clearRewardTickets: 5,
+    clearRewardTickets: 2,
     isBossRound: isEndlessBoss,
   };
 }
 
 /**
- * 新規ラン開始時の初期盤面レイアウト（長さ24固定）
- * - index 0: スタート兼PAYDAYマス（上書き保護）
- * - index 7: ラッキーセブン金庫（7番配置シナジー）
- * - index 21: 加速コイル（+3歩加速で index 0 ぴったり停止＝PERFECT PAYDAY が狙える導線！）
- * - 基本コインマス（tile_coin_pouch）を適度に散りばめ、ドラフトやショップでの上書き育成余地を確保
+ * 初期盤面（24マス）：空き床8マス＋純粋ハザード4マスを含み、無策ロールではジリ貧になる構成
  */
 export const initialBoardLayout: readonly TileDefId[] = [
-  'tile_start_payday',      // 0: スタート / PAYDAY（固定保護）
-  'tile_coin_pouch',        // 1: 小銭ポーチ
-  'tile_clover_patch',      // 2: 四つ葉の群生地
-  'tile_toll_gate',         // 3: ネオン通行ゲート（通過発動）
-  'tile_chloe_kettle',      // 4: 電気ケトル（クローバー茶補充）
-  'tile_mult_altar',        // 5: 倍率の祭壇
-  'tile_piggy_bank',        // 6: 成長豚の貯金箱（通過蓄積）
-  'tile_lucky_seven_vault', // 7: ラッキーセブン金庫（7番特等席！）
-  'tile_tax_trap',          // 8: 徴税トラップ（軽いハザード①）
-  'tile_boost_coil',        // 9: 加速コイル（+3歩ブースト）
-  'tile_coin_pouch',        // 10: 小銭ポーチ
-  'tile_mini_slot',         // 11: ミニスロット
-  'tile_chloe_low_table',   // 12: クロエの座卓（成長＋倍率）
-  'tile_shady_dealer',      // 13: 怪しいディーラー（3択イベント）
-  'tile_clover_patch',      // 14: 四つ葉の群生地
-  'tile_chloe_boombox',     // 15: 古いラジカセ（通過グルーヴ強化）
-  'tile_coin_pouch',        // 16: 小銭ポーチ
-  'tile_mult_altar',        // 17: 倍率の祭壇
-  'tile_tax_trap',          // 18: 徴税トラップ（軽いハザード②）
-  'tile_dice_forge_anvil',  // 19: 鍛冶屋の金床
-  'tile_coin_pouch',        // 20: 小銭ポーチ
-  'tile_boost_coil',        // 21: 加速コイル（+3歩でスタートぴったり停止！）
-  'tile_piggy_bank',        // 22: 成長豚の貯金箱
-  'tile_gold_bullion',      // 23: 金塊の山
+  'tile_start_payday',      // 0: スタート
+  'tile_dusty_floor',       // 1: 空き床 (+4)
+  'tile_coin_pouch',        // 2: 小銭 (+14)
+  'tile_dusty_floor',       // 3: 空き床 (+4)
+  'tile_chloe_kettle',      // 4: 電気ケトル
+  'tile_tax_trap',          // 5: 徴税マス (純ダメージ)
+  'tile_mult_altar',        // 6: 倍率印 (+0.5xのみ)
+  'tile_lucky_seven_vault', // 7: 7番金庫
+  'tile_dusty_floor',       // 8: 空き床 (+4)
+  'tile_boost_coil',        // 9: 加速バネ (+3歩)
+  'tile_mold_stain',        // 10: 湿気た床 (倍率半減)
+  'tile_mini_slot',         // 11: スロット
+  'tile_chloe_low_table',   // 12: クロエの座卓
+  'tile_dusty_floor',       // 13: 空き床 (+4)
+  'tile_clover_patch',      // 14: クローバー鉢
+  'tile_chloe_boombox',     // 15: 古いラジカセ
+  'tile_tax_trap',          // 16: 徴税マス (純ダメージ)
+  'tile_dusty_floor',       // 17: 空き床 (+4)
+  'tile_coin_pouch',        // 18: 小銭 (+14)
+  'tile_dusty_floor',       // 19: 空き床 (+4)
+  'tile_mold_stain',        // 20: 湿気た床 (倍率半減)
+  'tile_dusty_floor',       // 21: 空き床 (+4)
+  'tile_piggy_bank',        // 22: 豚の貯金箱
+  'tile_dusty_floor',       // 23: 空き床 (+4)
 ] as const;
 
-/** 新規ラン開始時の初期装備ダイス（基本1D6が1個） */
 export const initialDiceLoadout: readonly DiceDefId[] = ['dice_standard'] as const;
 
-/** 新規ラン開始時の初期消費アイテム（ぬるめのクローバー茶＋重心操作ダイス） */
 export const initialConsumables: readonly ConsumableDefId[] = [
   'cons_clover_tea',
-  'cons_loaded_dice',
 ] as const;

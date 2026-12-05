@@ -1,7 +1,6 @@
-import type { GameEffect, TileDefinition, TileModifierType } from '../../types/game';
+import type { GameEffect, TileDefinition } from '../../types/game';
 import {
   calcScaledTileCoins,
-  calcScaledTileMult,
   getAdjacentTiles,
   round2,
 } from '../helpers';
@@ -9,316 +8,231 @@ import {
 export const specialTiles: readonly TileDefinition[] = [
   {
     id: 'tile_tax_trap',
-    name: '徴税トラップ',
-    description:
-      '停止時、ショバ代として12🪙（Lv上昇で軽減）を徴収されるが、怒りの反動でターン倍率+0.4x×Lvを獲得する。自傷・ハザード軸の優秀な着火剤！',
+    name: '徴税マス',
+    description: '停止：-18🪙（または所持金の20%）',
+    flavorText: '古代ローマの通行税『ポルトリウム』に倣った無慈悲な徴収印。',
     category: 'hazard',
     rarity: 'common',
     iconKey: 'heart_crack',
     tags: ['hazard'],
-    baseShopCoinPrice: 35,
-    baseCoins: 0,
-    baseMult: 0.4,
+    baseShopCoinPrice: 25,
     hooks: {
       ON_TILE_LAND: (ctx) => {
-        const { tile } = ctx.payload;
-        const taxLoss = Math.max(4, 12 - (tile.level - 1) * 2);
-        const effects: GameEffect[] = [
-          { type: 'LOSE_COINS', amount: taxLoss },
-          { type: 'ADD_TURN_MULT', delta: calcScaledTileMult(0.4, tile) },
-          { type: 'EMIT_CALLOUT', message: `TAX -${taxLoss}`, tone: 'warning' },
+        const loss = Math.max(18, Math.floor(ctx.state.player.coins * 0.2));
+        return [
+          { type: 'LOSE_COINS', amount: loss },
+          { type: 'EMIT_CALLOUT', message: `-${loss}🪙`, tone: 'danger' },
         ];
-        if (tile.permanentBonusCoins > 0) {
-          effects.push({
-            type: 'ADD_COINS',
-            amount: tile.permanentBonusCoins,
-            applyMultiplier: true,
-          });
-        }
-        return effects;
       },
     },
   },
   {
+    id: 'tile_mold_stain',
+    name: '湿気た床',
+    description: '停止：このターンの倍率 ×0.5',
+    flavorText: '配管の裏から染み出した水気。勢いが一気に削がれる。',
+    category: 'hazard',
+    rarity: 'common',
+    iconKey: 'skull',
+    tags: ['hazard'],
+    baseShopCoinPrice: 20,
+    hooks: {
+      ON_TILE_LAND: () => [
+        { type: 'MULTIPLY_TURN_MULT', factor: 0.5 },
+        { type: 'EMIT_CALLOUT', message: 'MULT ×0.5', tone: 'warning' },
+      ],
+    },
+  },
+  {
     id: 'tile_blood_altar',
-    name: '血の契約壇',
-    description:
-      '停止時、18🪙を失う代償として、クローバーチケット+2🎟️×Lvを獲得し、さらにこのターンの倍率を×(2.0 + 0.4×(Lv-1))で豪快に乗算する！',
+    name: '瀉血の皿',
+    description: '停止：所持コイン半減、+2🎟️・×2.2',
+    flavorText: '中世ヨーロッパで万能の治療と信じられていた瀉血用の真鍮鉢。',
     category: 'hazard',
     rarity: 'rare',
     iconKey: 'skull',
-    tags: ['hazard', 'cursed', 'clover', 'multiplier'],
-    baseShopCoinPrice: 75,
-    baseCoins: 0,
-    baseMult: 0.2,
+    tags: ['hazard', 'cursed', 'multiplier'],
+    baseShopCoinPrice: 70,
     hooks: {
       ON_TILE_LAND: (ctx) => {
         const { tile } = ctx.payload;
-        const xFactor = round2(2.0 + (tile.level - 1) * 0.4);
-        const effects: GameEffect[] = [
-          { type: 'LOSE_COINS', amount: 18 },
-          { type: 'ADD_TICKETS', amount: 2 * tile.level },
-          { type: 'ADD_TURN_MULT', delta: calcScaledTileMult(0.2, tile) },
-          { type: 'MULTIPLY_TURN_MULT', factor: xFactor },
-          { type: 'EMIT_CALLOUT', message: `BLOOD PACT ×${xFactor}!`, tone: 'jackpot' },
+        const halfLoss = Math.max(10, Math.floor(ctx.state.player.coins * 0.5));
+        return [
+          { type: 'LOSE_COINS', amount: halfLoss },
+          { type: 'ADD_TICKETS', amount: 2 },
+          {
+            type: 'MULTIPLY_TURN_MULT',
+            factor: round2(2.2 + (tile.level - 1) * 0.4),
+          },
         ];
-        if (tile.permanentBonusCoins > 0) {
-          effects.push({
-            type: 'ADD_COINS',
-            amount: tile.permanentBonusCoins,
-            applyMultiplier: true,
-          });
-        }
-        return effects;
       },
     },
   },
   {
     id: 'tile_cursed_roulette',
-    name: 'ロシアン・ルーレット盤',
-    description:
-      '停止時、生還抽選（基礎75%・幸運補正あり）！勝ち抜けばターン倍率×1.6＆+75🪙×Lv！暴発すると20🪙失うが、命知らず賞として+1🎟️獲得！',
+    name: '回転式弾倉',
+    description: '停止：50%で ×2.5＋60🪙、50%で所持金半減',
+    flavorText: '19世紀の帝政ロシア将校の逸話から広まったロシアン・ルーレットの6連シリンダー。',
     category: 'gamble',
     rarity: 'rare',
     iconKey: 'flame',
     tags: ['gamble', 'hazard', 'cursed'],
     baseShopCoinPrice: 70,
-    baseCoins: 75,
+    baseCoins: 60,
     hooks: {
       ON_TILE_LAND: (ctx) => {
         const { tile } = ctx.payload;
-        const effects: GameEffect[] = [];
-        if (tile.permanentBonusMult > 0) {
-          effects.push({ type: 'ADD_TURN_MULT', delta: round2(tile.permanentBonusMult) });
+        if (ctx.rng.rollChance(0.5)) {
+          return [
+            { type: 'MULTIPLY_TURN_MULT', factor: 2.5 },
+            { type: 'ADD_COINS', amount: calcScaledTileCoins(60, tile) },
+            { type: 'EMIT_CALLOUT', message: 'CLICK… SAFE', tone: 'jackpot' },
+          ];
         }
-
-        if (ctx.rng.rollChance(0.75)) {
-          effects.push(
-            { type: 'MULTIPLY_TURN_MULT', factor: round2(1.6 + (tile.level - 1) * 0.2) },
-            { type: 'ADD_COINS', amount: calcScaledTileCoins(75, tile), applyMultiplier: true },
-            { type: 'EMIT_CALLOUT', message: 'SURVIVED! BIG WIN!', tone: 'jackpot' },
-          );
-        } else {
-          effects.push(
-            { type: 'LOSE_COINS', amount: 20 },
-            { type: 'ADD_TICKETS', amount: 1 },
-            { type: 'EMIT_CALLOUT', message: 'BANG!! -20🪙 +1🎟️', tone: 'danger' },
-          );
-        }
-        return effects;
+        const loss = Math.max(20, Math.floor(ctx.state.player.coins * 0.5));
+        return [
+          { type: 'LOSE_COINS', amount: loss },
+          { type: 'EMIT_CALLOUT', message: 'BANG!', tone: 'danger' },
+        ];
       },
     },
   },
   {
     id: 'tile_warp_hole',
-    name: 'ワープホール',
-    description:
-      '停止時、+35🪙×Lv＆ラウンド基礎倍率+0.15x×Lvを獲得し、そのまま0番『PAYDAYスタート』マスへ空間跳躍ワープする！',
+    name: 'ダストシュート',
+    description: '停止：0番へ直行ワープ（周回は発生しない）',
+    flavorText: '古い雑居ビルの壁に残されたゴミ投入口。近道だが給料日は誤魔化せない。',
     category: 'warp',
     rarity: 'rare',
     iconKey: 'compass',
-    tags: ['warp', 'lap'],
-    baseShopCoinPrice: 80,
-    baseCoins: 35,
-    baseMult: 0.15,
+    tags: ['warp'],
+    baseShopCoinPrice: 65,
     hooks: {
-      ON_TILE_LAND: (ctx) => {
-        const { tile } = ctx.payload;
-        const effects: GameEffect[] = [
-          { type: 'ADD_ROUND_MULT', delta: calcScaledTileMult(0.15, tile) },
-          { type: 'ADD_COINS', amount: calcScaledTileCoins(35, tile), applyMultiplier: true },
-        ];
-        if (ctx.triggerDepth <= 2) {
-          effects.push(
-            { type: 'EMIT_CALLOUT', message: 'WARP TO START!', tone: 'positive' },
-            { type: 'WARP_TO_TILE', targetTileIndex: 0, triggerLandEffect: true },
-          );
-        }
-        return effects;
-      },
+      ON_TILE_LAND: () => [
+        { type: 'ADD_ROUND_MULT', delta: 0.2 },
+        { type: 'WARP_TO_TILE', targetTileIndex: 0, triggerLandEffect: true },
+      ],
     },
   },
   {
     id: 'tile_quantum_leap',
-    name: 'セブン・カタパルト',
-    description:
-      '停止時、ターン倍率+0.3x×Lv＆+18🪙×Lvを獲得し、一気に+7マス前方へ超加速ダッシュ！道中の通過ゲートや周回を根こそぎ発動させる！',
+    name: '跳躍床',
+    description: '停止：さらに +6歩 進む',
+    flavorText: 'バックギャモンのゾロ目倍進ルールに着想を得た二重移動板。',
     category: 'warp',
-    rarity: 'epic',
+    rarity: 'uncommon',
     iconKey: 'zap',
-    tags: ['warp', 'lucky_7', 'pass', 'lap'],
-    baseShopCoinPrice: 100,
-    baseCoins: 18,
-    baseMult: 0.3,
+    tags: ['warp', 'lap'],
+    baseShopCoinPrice: 55,
     hooks: {
-      ON_TILE_LAND: (ctx) => {
-        const { tile } = ctx.payload;
-        const effects: GameEffect[] = [
-          { type: 'ADD_TURN_MULT', delta: calcScaledTileMult(0.3, tile) },
-          { type: 'ADD_COINS', amount: calcScaledTileCoins(18, tile), applyMultiplier: true },
-        ];
-        if (ctx.triggerDepth <= 2) {
-          effects.push(
-            { type: 'EMIT_CALLOUT', message: 'QUANTUM +7 STEPS!', tone: 'jackpot' },
-            { type: 'MOVE_EXTRA_STEPS', steps: 7, direction: 1 },
-          );
-        }
-        return effects;
-      },
+      ON_TILE_LAND: (ctx) => [
+        { type: 'MOVE_EXTRA_STEPS', steps: 5 + ctx.payload.tile.level },
+      ],
     },
   },
   {
     id: 'tile_dice_forge_anvil',
-    name: '鍛冶屋の金床',
-    description:
-      '停止時、+15🪙×Lvを獲得し、装備中ダイスのランダムな1面を「歩数+1×Lv ＆ Gold面(+12🪙×Lv)」へ永続鍛造する！',
+    name: 'ヤスリ台',
+    description: '停止：ランダムなダイス1面の歩数 +1',
+    flavorText: 'イギリスの古い賭博宿で角を削った『シェイブド・ダイス』を作った鉄ヤスリ。',
     category: 'upgrade',
-    rarity: 'uncommon',
-    iconKey: 'hammer',
-    tags: ['machine', 'gold'],
-    baseShopCoinPrice: 65,
-    baseCoins: 15,
+    rarity: 'rare',
+    iconKey: 'forge',
+    tags: ['machine'],
+    baseShopCoinPrice: 75,
     hooks: {
       ON_TILE_LAND: (ctx) => {
-        const { tile } = ctx.payload;
-        const effects: GameEffect[] = [
-          { type: 'ADD_COINS', amount: calcScaledTileCoins(15, tile), applyMultiplier: true },
+        const die = ctx.rng.pickOne(ctx.state.player.equippedDice);
+        if (!die || die.faces.length === 0) return [];
+        const faceIdx = ctx.rng.nextInt(0, die.faces.length - 1);
+        const curFace = die.faces[faceIdx];
+        return [
+          {
+            type: 'UPGRADE_DICE_FACE',
+            targetDiceInstanceId: die.instanceId,
+            faceIndex: faceIdx,
+            patch: { steps: curFace.steps + 1 },
+          },
+          { type: 'EMIT_CALLOUT', message: 'DIE FILED +1', tone: 'positive' },
         ];
-        if (tile.permanentBonusMult > 0) {
-          effects.push({ type: 'ADD_TURN_MULT', delta: round2(tile.permanentBonusMult) });
-        }
-
-        const chosenDie = ctx.rng.pickOne(ctx.state.player.equippedDice);
-        if (chosenDie && chosenDie.faces.length > 0) {
-          const targetFace = ctx.rng.pickOne(chosenDie.faces);
-          if (targetFace) {
-            effects.push(
-              {
-                type: 'UPGRADE_DICE_FACE',
-                targetDiceInstanceId: chosenDie.instanceId,
-                faceIndex: targetFace.faceIndex,
-                patch: {
-                  steps: targetFace.steps + tile.level,
-                  faceType: 'gold',
-                  bonusCoins: (targetFace.bonusCoins ?? 0) + 12 * tile.level,
-                },
-              },
-              { type: 'EMIT_CALLOUT', message: 'DICE FORGED!', tone: 'positive' },
-            );
-          }
-        }
-        return effects;
       },
     },
   },
   {
     id: 'tile_enchant_prism',
-    name: '魔導エンチャント塔',
-    description:
-      '停止時、+18🪙×Lvを獲得し、盤面上の他マスからランダムにLv個選んで『黄金(2倍)』『四つ葉祝福(+1🎟️)』『増幅(2回発動)』のいずれかを永続付与！',
+    name: '金箔皿',
+    description: '停止：隣接1マスに Golden を塗り、自身は消滅',
+    flavorText: '金沢箔の端切れが入った小皿。1度使うと空になる。',
     category: 'upgrade',
     rarity: 'rare',
-    iconKey: 'wand',
-    tags: ['clover', 'chain'],
-    baseShopCoinPrice: 85,
-    baseCoins: 18,
+    iconKey: 'sparkles',
+    tags: ['gold'],
+    baseShopCoinPrice: 80,
     hooks: {
       ON_TILE_LAND: (ctx) => {
         const { tile } = ctx.payload;
-        const effects: GameEffect[] = [
-          { type: 'ADD_COINS', amount: calcScaledTileCoins(18, tile), applyMultiplier: true },
-        ];
-        if (tile.permanentBonusMult > 0) {
-          effects.push({ type: 'ADD_TURN_MULT', delta: round2(tile.permanentBonusMult) });
+        const neighbors = getAdjacentTiles(ctx.state.board.tiles, tile.index);
+        const target = ctx.rng.pickOne(neighbors);
+        const effects: GameEffect[] = [];
+        if (target) {
+          effects.push({
+            type: 'ADD_TILE_MODIFIER',
+            targetTileInstanceId: target.instanceId,
+            modifier: { type: 'golden' },
+          });
         }
-
-        const candidates = ctx.state.board.tiles.filter(
-          (t) => t.index !== 0 && t.instanceId !== tile.instanceId,
-        );
-        const blessingPool: readonly TileModifierType[] = [
-          'golden',
-          'clover_blessed',
-          'amplified',
-        ];
-
-        const count = Math.min(tile.level, candidates.length);
-        const pickedIds = new Set<string>();
-        for (let i = 0; i < count; i++) {
-          const remaining = candidates.filter((c) => !pickedIds.has(c.instanceId));
-          const chosen = ctx.rng.pickOne(remaining);
-          const modType = ctx.rng.pickOne(blessingPool) ?? 'golden';
-          if (chosen) {
-            pickedIds.add(chosen.instanceId);
-            effects.push({
-              type: 'ADD_TILE_MODIFIER',
-              targetTileInstanceId: chosen.instanceId,
-              modifier: { type: modType },
-            });
-          }
-        }
-
-        if (pickedIds.size > 0) {
-          effects.push({ type: 'EMIT_CALLOUT', message: 'BOARD BLESSED!', tone: 'positive' });
-        }
+        effects.push({
+          type: 'DESTROY_TILE',
+          targetTileInstanceId: tile.instanceId,
+          replacementTileDefId: 'tile_dusty_floor',
+        });
         return effects;
       },
     },
   },
   {
     id: 'tile_shady_dealer',
-    name: '怪しいディーラー',
-    description:
-      '停止時、闇カジノの裏取引イベントが発生！「堅実なチップ換金」「コインで裏チケット購入」「自傷倍プッシュ賭け」の3択から即決せよ！',
+    name: '裏口の男',
+    description: '停止：3択の取引',
+    flavorText: 'ドアの隙間から手だけ出してくる仲買人。顔は一度も見たことがない。',
     category: 'event',
     rarity: 'uncommon',
-    iconKey: 'drama',
-    tags: ['gamble', 'clover', 'hazard'],
+    iconKey: 'question',
+    tags: ['gamble', 'shop'],
     baseShopCoinPrice: 55,
-    baseCoins: 32,
     hooks: {
       ON_TILE_LAND: (ctx) => {
-        const { tile } = ctx.payload;
-        const safeCoins = calcScaledTileCoins(32, tile);
-        const safeMult = calcScaledTileMult(0.3, tile);
-        const gambleFactor = round2(1.8 + (tile.level - 1) * 0.3);
-
+        const lv = ctx.payload.tile.level;
         return [
           {
             type: 'PROMPT_TILE_CHOICE',
-            title: '裏路地ディーラーの囁き',
-            description:
-              '「ふふっ、いい目をしてるじゃない。あんたの懐具合に合わせて特別な取引を用意したわよ」',
+            title: '裏口の隙間',
+            description: 'ノックの後にメモが差し込まれた。',
             options: [
               {
                 id: 'dealer_safe_chips',
-                label: '堅実にチップを受け取る',
-                description: `基礎 +${safeCoins}🪙 と ターン倍率 +${safeMult}x を安全に獲得する。`,
-                effects: [
-                  { type: 'ADD_TURN_MULT', delta: safeMult },
-                  { type: 'ADD_COINS', amount: safeCoins, applyMultiplier: true },
-                ],
+                label: '端金を受け取る',
+                description: `+${20 * lv}🪙`,
+                effects: [{ type: 'ADD_COINS', amount: 20 * lv }],
               },
               {
                 id: 'dealer_buy_tickets',
-                label: '裏ルートでチケットを買い叩く',
-                description: `20🪙 を支払い、クローバーチケット +${2 * tile.level}🎟️ と永続幸運 +0.15 を得る。`,
-                minCoinsRequired: 20,
+                label: 'チケットを買う',
+                description: `-35🪙 / +2🎟️`,
+                minCoinsRequired: 35,
                 effects: [
-                  { type: 'LOSE_COINS', amount: 20 },
-                  { type: 'ADD_TICKETS', amount: 2 * tile.level },
-                  { type: 'ADD_LUCK', delta: 0.15, duration: 'permanent' },
-                  { type: 'EMIT_CALLOUT', message: 'SHADY DEAL +🎟️', tone: 'positive' },
+                  { type: 'LOSE_COINS', amount: 35 },
+                  { type: 'ADD_TICKETS', amount: 2 },
                 ],
               },
               {
                 id: 'dealer_blood_all_in',
-                label: '血のオール・イン賭博',
-                description: `15🪙 を失う代わりに、ターン倍率 ×${gambleFactor} 乗算 ＆ ランダム消費アイテム1個獲得！`,
+                label: '残りロールを1つ売る',
+                description: `ロール -1 / ×2.0・+${45 * lv}🪙`,
                 effects: [
-                  { type: 'LOSE_COINS', amount: 15 },
-                  { type: 'MULTIPLY_TURN_MULT', factor: gambleFactor },
-                  { type: 'GRANT_CONSUMABLE' },
-                  { type: 'EMIT_CALLOUT', message: `ALL IN ×${gambleFactor}!`, tone: 'jackpot' },
+                  { type: 'MODIFY_ROLLS_REMAINING', delta: -1 },
+                  { type: 'MULTIPLY_TURN_MULT', factor: 2.0 },
+                  { type: 'ADD_COINS', amount: 45 * lv },
                 ],
               },
             ],
@@ -329,72 +243,43 @@ export const specialTiles: readonly TileDefinition[] = [
   },
   {
     id: 'tile_chloe_jackpot_stage',
-    name: 'クロエの秘密ステージ',
-    description:
-      '停止時、基礎+40🪙×Lvを獲得した上で、支配人クロエの特別VIP3択ご褒美イベントが開幕する伝説の特等席！',
+    name: '古い精算機',
+    description: '停止：3択の出力切替',
+    flavorText: '閉店したパチンコホールから引き取られた昭和末期の景品計数機。',
     category: 'event',
     rarity: 'legendary',
     iconKey: 'crown',
-    tags: ['gamble', 'clover', 'gold', 'multiplier'],
+    tags: ['clover', 'gold', 'multiplier'],
     baseShopCoinPrice: 120,
-    baseCoins: 40,
-    baseMult: 0.5,
     hooks: {
       ON_TILE_LAND: (ctx) => {
-        const { tile } = ctx.payload;
-        const baseCoins = calcScaledTileCoins(40, tile);
-        const neighbors = getAdjacentTiles(ctx.state.board.tiles, tile.index);
-        const neighborUpgradeEffects: GameEffect[] = [
-          { type: 'ADD_ROUND_MULT', delta: calcScaledTileMult(0.4, tile) },
-        ];
-        for (const n of neighbors) {
-          neighborUpgradeEffects.push(
-            { type: 'UPGRADE_TILE', targetTileInstanceId: n.instanceId, levelDelta: 1 },
-            {
-              type: 'ADD_TILE_MODIFIER',
-              targetTileInstanceId: n.instanceId,
-              modifier: { type: 'amplified' },
-            },
-          );
-        }
-
+        const lv = ctx.payload.tile.level;
         return [
-          { type: 'ADD_COINS', amount: baseCoins, applyMultiplier: true },
           {
             type: 'PROMPT_TILE_CHOICE',
-            title: 'クロエの特別VIPステージ',
-            description:
-              '「まさかここまで辿り着くなんてね……特別サービスよ、好きな褒美を1つ選びなさい♡」',
+            title: '古い精算機',
+            description: 'レバーが3本並んでいる。',
             options: [
               {
                 id: 'chloe_golden_shower',
-                label: '黄金のシャンパンタワー',
-                description: `現在所持コインを ×1.35 倍（最大 +${250 * tile.level}🪙）に増やし、利子上限を永続 +15🪙！`,
-                effects: [
-                  {
-                    type: 'MULTIPLY_CURRENT_COINS',
-                    factor: 1.35,
-                    maxGainCap: 250 * tile.level,
-                  },
-                  { type: 'MODIFY_INTEREST_STATS', interestCapDelta: 15 },
-                  { type: 'EMIT_CALLOUT', message: 'CHAMPAGNE GOLD!!', tone: 'jackpot' },
-                ],
+                label: '現金払出',
+                description: `+${65 * lv}🪙`,
+                effects: [{ type: 'ADD_COINS', amount: 65 * lv }],
               },
               {
                 id: 'chloe_clover_fever',
-                label: '四つ葉のフィーバータイム',
-                description: `クローバーチケット +${3 * tile.level}🎟️ と 残りダイスロール回数 +1 を獲得！`,
-                effects: [
-                  { type: 'ADD_TICKETS', amount: 3 * tile.level },
-                  { type: 'MODIFY_ROLLS_REMAINING', delta: 1 },
-                  { type: 'EMIT_CALLOUT', message: 'FEVER TIME +1 ROLL!', tone: 'jackpot' },
-                ],
+                label: '景品券発行',
+                description: `+2🎟️`,
+                effects: [{ type: 'ADD_TICKETS', amount: 2 }],
               },
               {
                 id: 'chloe_board_overclock',
-                label: '盤面オーバークロック',
-                description: `両隣マスのLv+1＆『増幅』エンチャント付与 ＋ ラウンド基礎倍率 +${calcScaledTileMult(0.4, tile)}x！`,
-                effects: neighborUpgradeEffects,
+                label: '電圧直結',
+                description: `-25🪙 / ×2.2`,
+                effects: [
+                  { type: 'LOSE_COINS', amount: 25 },
+                  { type: 'MULTIPLY_TURN_MULT', factor: 2.2 },
+                ],
               },
             ],
           },

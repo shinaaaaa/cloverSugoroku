@@ -10,7 +10,8 @@ describe('CloverSugoroku GameEngine integration with defaultRegistry', () => {
       GAME_RULES_CONSTANTS.BOARD_TILE_COUNT,
     );
     expect(init.nextState.phase).toBe('ROUND_START');
-    expect(init.nextState.player.consumables.length).toBeGreaterThanOrEqual(2);
+    expect(init.nextState.player.coins).toBe(0);
+    expect(init.nextState.player.consumables).toHaveLength(1);
 
     const step2 = gameEngine.dispatch(
       init.nextState,
@@ -45,10 +46,10 @@ describe('CloverSugoroku GameEngine integration with defaultRegistry', () => {
       defaultRegistry,
     ).nextState;
 
-    // Give player 250 coins on Round 1 (target 100) with 4 rolls remaining
+    // Give player 215 coins on Round 1 (target 65) with 4 rolls remaining
     state = {
       ...state,
-      player: { ...state.player, coins: 250 },
+      player: { ...state.player, coins: 215 },
       round: { ...state.round, rollsRemaining: 4 },
     };
 
@@ -59,10 +60,10 @@ describe('CloverSugoroku GameEngine integration with defaultRegistry', () => {
     );
     expect(cashout.rejectedReason).toBeUndefined();
     expect(cashout.nextState.phase).toBe('REWARD_DRAFT');
-    // 250 - 100 quota = 150 excess + 15 interest = 165 coins
+    // 215 - 65 quota = 150 excess + 15 interest = 165 coins
     expect(cashout.nextState.player.coins).toBe(165);
-    // 3 initial + 4 early cashout + 3 clear reward = 10 tickets
-    expect(cashout.nextState.player.tickets).toBe(10);
+    // 2 initial + 4 early cashout + 1 clear reward = 7 tickets
+    expect(cashout.nextState.player.tickets).toBe(7);
 
     const draftOpt = cashout.nextState.rewardDraft!.tileDraftOptions[0];
     // Place draftOpt at index 1, then test upgrading if same

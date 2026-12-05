@@ -22,8 +22,8 @@ import {
 import { runHook } from './hookRunner';
 import { createSeededRng, hashSeedToUint32 } from './rng';
 
-const DEFAULT_STARTING_COINS = 30;
-const DEFAULT_STARTING_TICKETS = 3;
+const DEFAULT_STARTING_COINS = 0;
+const DEFAULT_STARTING_TICKETS = 2;
 
 function createDefaultFallbackDie(): DiceDefinition {
   return {

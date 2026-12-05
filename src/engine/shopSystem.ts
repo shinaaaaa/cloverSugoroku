@@ -29,34 +29,34 @@ interface ForgePreset {
 
 const DICE_FORGE_PRESETS: readonly ForgePreset[] = [
   {
-    title: '面鍛冶：金箔刻印',
-    description: '指定したダイスの1面を『黄金面（歩数5 / +30🪙）』に書き換える',
+    title: '面鍛冶：金箔',
+    description: '1面を [歩数5 / Gold +20🪙] 化',
     basePrice: 55,
-    patch: { steps: 5, faceType: 'gold', bonusCoins: 30, tags: ['gold'] },
+    patch: { steps: 5, faceType: 'gold', bonusCoins: 20, tags: ['gold'] },
   },
   {
-    title: '面鍛冶：四つ葉彫り',
-    description: '指定したダイスの1面を『クローバー面（歩数4 / +1🎟️）』に書き換える',
+    title: '面鍛冶：四つ葉',
+    description: '1面を [歩数4 / Clover +1🎟️] 化',
     basePrice: 65,
     patch: { steps: 4, faceType: 'clover', bonusTickets: 1, tags: ['clover'] },
   },
   {
-    title: '面鍛冶：倍率ブースト刻印',
-    description: '指定したダイスの1面を『倍率面（歩数4 / 倍率+0.6x）』に書き換える',
+    title: '面鍛冶：倍率印',
+    description: '1面を [歩数4 / +0.55x] 化',
     basePrice: 60,
-    patch: { steps: 4, faceType: 'multiplier', bonusMult: 0.6, tags: ['multiplier'] },
+    patch: { steps: 4, faceType: 'multiplier', bonusMult: 0.55, tags: ['multiplier'] },
   },
   {
-    title: '面鍛冶：高速7歩ギア',
-    description: '指定したダイスの1面を『7歩（ラッキー7属性）』に強化する',
+    title: '面鍛冶：七つ目',
+    description: '1面を [歩数7 / +14🪙] 化',
     basePrice: 70,
-    patch: { steps: 7, faceType: 'normal', bonusCoins: 15, tags: ['lucky_7', 'odd'] },
+    patch: { steps: 7, faceType: 'normal', bonusCoins: 14, tags: ['lucky_7', 'odd'] },
   },
   {
-    title: '面鍛冶：フリーロール刻印',
-    description: '指定したダイスの1面を『リロール面（歩数3 / 出るとロール+1）』に書き換える',
-    basePrice: 90,
-    patch: { steps: 3, faceType: 'reroll', tags: ['chain'] },
+    title: '面鍛冶：ぜんまい',
+    description: '1面を [歩数2 / ロール+1] 化',
+    basePrice: 95,
+    patch: { steps: 2, faceType: 'reroll', tags: ['chain'] },
   },
 ];
 
@@ -139,7 +139,11 @@ export function generateShopOffers(
 
   // 3. タイルパック 2枠（余剰コイン購入）
   const placeableTiles = Object.values(ctx.registry.tiles).filter(
-    (t) => !t.isOverwriteProtected && t.category !== 'start',
+    (t) =>
+      !t.isOverwriteProtected &&
+      t.category !== 'start' &&
+      t.id !== 'tile_dusty_floor' &&
+      t.id !== 'tile_mold_stain',
   );
   for (const tile of pickDistinctRandom(ctx, placeableTiles, 2)) {
     const basePrice = Math.max(15, tile.baseShopCoinPrice);

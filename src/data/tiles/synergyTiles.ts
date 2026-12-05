@@ -9,27 +9,23 @@ import {
 export const synergyTiles: readonly TileDefinition[] = [
   {
     id: 'tile_clover_patch',
-    name: '四つ葉の群生地',
-    description:
-      '停止時、基礎+14🪙×Lvとクローバーチケット+1🎟️（Lv3以上で+2🎟️）を獲得し、このターンの幸運+0.5×Lv！',
+    name: '四つ葉の鉢',
+    description: '停止：+6🪙、45%で +1🎟️',
+    flavorText: 'シロツメクサの小葉が4枚になる確率は自然界では約1万分の1とされる。',
     category: 'clover',
     rarity: 'common',
     iconKey: 'clover',
     tags: ['clover'],
-    baseShopCoinPrice: 45,
-    baseCoins: 14,
+    baseShopCoinPrice: 40,
+    baseCoins: 6,
     hooks: {
       ON_TILE_LAND: (ctx) => {
         const { tile } = ctx.payload;
-        const coins = calcScaledTileCoins(14, tile);
-        const tickets = tile.level >= 3 ? 2 : 1;
         const effects: GameEffect[] = [
-          { type: 'ADD_COINS', amount: coins, applyMultiplier: true },
-          { type: 'ADD_TICKETS', amount: tickets },
-          { type: 'ADD_LUCK', delta: round2(0.5 * tile.level), duration: 'turn' },
+          { type: 'ADD_COINS', amount: calcScaledTileCoins(6, tile) },
         ];
-        if (tile.permanentBonusMult > 0) {
-          effects.push({ type: 'ADD_TURN_MULT', delta: round2(tile.permanentBonusMult) });
+        if (ctx.rng.rollChance(0.45)) {
+          effects.push({ type: 'ADD_TICKETS', amount: tile.level >= 3 ? 2 : 1 });
         }
         return effects;
       },
@@ -37,210 +33,155 @@ export const synergyTiles: readonly TileDefinition[] = [
   },
   {
     id: 'tile_golden_clover_tree',
-    name: '黄金四つ葉の霊木',
-    description:
-      '停止時、チケット+1🎟️×Lv＆ターン倍率+0.4x×Lv！さらに「所持チケット数×8🪙×Lv＋基礎24🪙×Lv」の黄金葉コインが降り注ぐ！',
+    name: '金メッキの四つ葉',
+    description: '停止：所持🎟️ × 14🪙、その代わり -1🎟️',
+    flavorText: '標本を樹脂と金箔で固めた置物。チケットを喰って現金に変える。',
     category: 'clover',
     rarity: 'epic',
     iconKey: 'sparkles',
-    tags: ['clover', 'gold', 'multiplier'],
-    baseShopCoinPrice: 105,
-    baseCoins: 24,
-    baseMult: 0.4,
+    tags: ['clover', 'gold'],
+    baseShopCoinPrice: 100,
+    baseCoins: 10,
     hooks: {
       ON_TILE_LAND: (ctx) => {
         const { tile } = ctx.payload;
-        const multDelta = calcScaledTileMult(0.4, tile);
-        const ticketCoinBonus = ctx.state.player.tickets * 8 * tile.level;
-        const totalCoins = calcScaledTileCoins(24, tile) + ticketCoinBonus;
+        const tickets = ctx.state.player.tickets;
+        if (tickets <= 0) {
+          return [{ type: 'EMIT_CALLOUT', message: 'NO TICKETS', tone: 'warning' }];
+        }
+        const payout = tickets * 14 * tile.level;
         return [
-          { type: 'ADD_TICKETS', amount: tile.level },
-          { type: 'ADD_TURN_MULT', delta: multDelta },
-          { type: 'ADD_COINS', amount: totalCoins, applyMultiplier: true },
-          { type: 'EMIT_CALLOUT', message: 'GOLDEN CLOVER!', tone: 'jackpot' },
+          { type: 'ADD_TICKETS', amount: -1 },
+          { type: 'ADD_COINS', amount: payout, applyMultiplier: true },
         ];
       },
     },
   },
   {
     id: 'tile_toll_gate',
-    name: 'ネオン通行ゲート',
-    description:
-      '【通過＆停止】通過するだけでもターン倍率+0.25x×Lv＆+10🪙×Lvを獲得！そのまま上に停止した場合もきっちり発動する周回エンジンの要。',
+    name: '検札ゲート',
+    description: '通過：+0.25x。停止すると -12🪙。',
+    flavorText: '立ち止まる人間からは入場料を取り、通り抜ける人間だけを通す改札機。',
     category: 'gate',
     rarity: 'common',
-    iconKey: 'door_open',
-    tags: ['pass', 'multiplier', 'gold'],
-    baseShopCoinPrice: 50,
-    baseCoins: 10,
+    iconKey: 'compass',
+    tags: ['pass', 'multiplier'],
+    baseShopCoinPrice: 45,
     baseMult: 0.25,
     hooks: {
-      ON_TILE_PASS: (ctx) => {
-        const { tile } = ctx.payload;
-        return [
-          { type: 'ADD_TURN_MULT', delta: calcScaledTileMult(0.25, tile) },
-          { type: 'ADD_COINS', amount: calcScaledTileCoins(10, tile), applyMultiplier: true },
-        ];
-      },
-      ON_TILE_LAND: (ctx) => {
-        const { tile } = ctx.payload;
-        return [
-          { type: 'ADD_TURN_MULT', delta: calcScaledTileMult(0.25, tile) },
-          { type: 'ADD_COINS', amount: calcScaledTileCoins(12, tile), applyMultiplier: true },
-        ];
-      },
+      ON_TILE_PASS: (ctx) => [
+        { type: 'ADD_TURN_MULT', delta: calcScaledTileMult(0.25, ctx.payload.tile) },
+      ],
+      ON_TILE_LAND: () => [
+        { type: 'LOSE_COINS', amount: 12 },
+        { type: 'EMIT_CALLOUT', message: 'LOITER FEE -12', tone: 'warning' },
+      ],
     },
   },
   {
     id: 'tile_clover_arch',
-    name: 'クローバーアーチ門',
-    description:
-      '【通過＆停止】通過時に+8🪙×Lv＆基礎35%（幸運で上昇）の確率で+1🎟️！停止時は確定で+1🎟️×Lv＆+18🪙×Lvを獲得！',
+    name: '緑ネオンの門',
+    description: '通過：25%で +1🎟️。停止：幸運 +1.0。',
+    flavorText: '安定器が劣化してジーッと鳴っている緑色のネオン管。',
     category: 'gate',
     rarity: 'uncommon',
-    iconKey: 'rainbow',
+    iconKey: 'clover',
     tags: ['pass', 'clover', 'lap'],
-    baseShopCoinPrice: 65,
-    baseCoins: 8,
+    baseShopCoinPrice: 60,
     hooks: {
       ON_TILE_PASS: (ctx) => {
-        const { tile } = ctx.payload;
-        const effects: GameEffect[] = [
-          { type: 'ADD_COINS', amount: calcScaledTileCoins(8, tile), applyMultiplier: true },
-        ];
-        if (tile.permanentBonusMult > 0) {
-          effects.push({ type: 'ADD_TURN_MULT', delta: round2(tile.permanentBonusMult) });
+        if (ctx.rng.rollChance(0.25)) {
+          return [{ type: 'ADD_TICKETS', amount: 1 }];
         }
-        if (ctx.rng.rollChance(0.35)) {
-          effects.push(
-            { type: 'ADD_TICKETS', amount: 1 },
-            { type: 'EMIT_CALLOUT', message: 'LUCKY ARCH +1🎟️', tone: 'positive' },
-          );
-        }
-        return effects;
+        return [];
       },
-      ON_TILE_LAND: (ctx) => {
-        const { tile } = ctx.payload;
-        const effects: GameEffect[] = [
-          { type: 'ADD_TICKETS', amount: tile.level },
-          { type: 'ADD_COINS', amount: calcScaledTileCoins(18, tile), applyMultiplier: true },
-        ];
-        if (tile.permanentBonusMult > 0) {
-          effects.push({ type: 'ADD_TURN_MULT', delta: round2(tile.permanentBonusMult) });
-        }
-        return effects;
-      },
+      ON_TILE_LAND: (ctx) => [
+        {
+          type: 'ADD_LUCK',
+          delta: round2(1.0 * ctx.payload.tile.level),
+          duration: 'round',
+        },
+      ],
     },
   },
   {
     id: 'tile_charge_pylon',
-    name: '蓄電パイロン',
-    description:
-      '【通過＆停止】通過されるたびにこのマスの永続倍率ボーナスが+0.15x×Lvずつ充電されつつターン倍率加算！停止時は高出力倍率＋20🪙×Lvを放出！',
+    name: '蓄電コンデンサ',
+    description: '通過：充電+1。停止：充電×22🪙を放電しリセット。',
+    flavorText: 'ライデン瓶以来の原理そのままに、溜め込むまでは触れても何も起きない。',
     category: 'gate',
-    rarity: 'rare',
+    rarity: 'uncommon',
     iconKey: 'zap',
-    tags: ['pass', 'machine', 'multiplier'],
-    baseShopCoinPrice: 75,
-    baseCoins: 20,
-    baseMult: 0.2,
+    tags: ['pass', 'machine', 'gold'],
+    baseShopCoinPrice: 55,
     hooks: {
-      ON_TILE_PASS: (ctx) => {
+      ON_TILE_PASS: (ctx) => [
+        {
+          type: 'UPGRADE_TILE',
+          targetTileInstanceId: ctx.payload.tile.instanceId,
+          chargesDelta: 1,
+        },
+      ],
+      ON_TILE_LAND: (ctx) => {
         const { tile } = ctx.payload;
-        const chargeDelta = round2(0.15 * tile.level);
+        if (tile.charges <= 0) {
+          return [{ type: 'EMIT_CALLOUT', message: '0 CHARGE', tone: 'neutral' }];
+        }
+        const payout = tile.charges * 22 * tile.level;
         return [
+          { type: 'ADD_COINS', amount: payout, applyMultiplier: true },
           {
             type: 'UPGRADE_TILE',
             targetTileInstanceId: tile.instanceId,
-            bonusMultDelta: chargeDelta,
-            chargesDelta: 1,
+            chargesDelta: -tile.charges,
           },
-          { type: 'ADD_TURN_MULT', delta: calcScaledTileMult(0.2, tile) },
-        ];
-      },
-      ON_TILE_LAND: (ctx) => {
-        const { tile } = ctx.payload;
-        return [
-          { type: 'ADD_TURN_MULT', delta: calcScaledTileMult(0.4, tile) },
-          { type: 'ADD_COINS', amount: calcScaledTileCoins(20, tile), applyMultiplier: true },
-          { type: 'EMIT_CALLOUT', message: 'PYLON SURGE!', tone: 'positive' },
         ];
       },
     },
   },
   {
     id: 'tile_boost_coil',
-    name: '加速コイル',
-    description:
-      '通過時はターン倍率+0.2x×Lv＆+8🪙×Lv！停止すると+10🪙×Lvを獲得しつつ電撃カタパルトで追加+(2+Lv)歩（Lv1で+3歩）一気に前進する！',
+    name: '加速バネ',
+    description: '停止：そのまま +3歩 弾き飛ばす',
+    flavorText: 'ピンボール台のバンパーから外された電磁ソレノイド。',
     category: 'warp',
-    rarity: 'uncommon',
-    iconKey: 'rocket',
-    tags: ['warp', 'pass', 'lap'],
-    baseShopCoinPrice: 60,
-    baseCoins: 10,
-    baseMult: 0.2,
+    rarity: 'common',
+    iconKey: 'zap',
+    tags: ['warp', 'lap'],
+    baseShopCoinPrice: 40,
     hooks: {
-      ON_TILE_PASS: (ctx) => {
-        const { tile } = ctx.payload;
-        return [
-          { type: 'ADD_TURN_MULT', delta: calcScaledTileMult(0.2, tile) },
-          { type: 'ADD_COINS', amount: calcScaledTileCoins(8, tile), applyMultiplier: true },
-        ];
-      },
-      ON_TILE_LAND: (ctx) => {
-        const { tile } = ctx.payload;
-        const extraSteps = 2 + tile.level; // Lv1 => +3 steps!
-        const effects: GameEffect[] = [
-          { type: 'ADD_TURN_MULT', delta: calcScaledTileMult(0.2, tile) },
-          { type: 'ADD_COINS', amount: calcScaledTileCoins(10, tile), applyMultiplier: true },
-        ];
-        if (ctx.triggerDepth <= 3) {
-          effects.push(
-            { type: 'EMIT_CALLOUT', message: `BOOST +${extraSteps}!`, tone: 'positive' },
-            { type: 'MOVE_EXTRA_STEPS', steps: extraSteps, direction: 1 },
-          );
-        }
-        return effects;
-      },
+      ON_TILE_LAND: (ctx) => [
+        { type: 'MOVE_EXTRA_STEPS', steps: 2 + ctx.payload.tile.level },
+      ],
     },
   },
   {
     id: 'tile_mini_slot',
-    name: 'ネオンスロットマシン',
-    description:
-      '停止時、幸運補正つきリール抽選！大当たり(基礎25%)で+90🪙×Lv＆+2🎟️！中当たり(基礎55%)で+36🪙×Lv＆倍率+0.5x×Lv！外れても参加賞コイン！',
+    name: '卓上スロット',
+    description: '停止：-8🪙 で回転。30%で +65🪙、5%で +220🪙。',
+    flavorText: '1895年にサンフランシスコで発明された『リバティ・ベル』の小型模造品。',
     category: 'gamble',
-    rarity: 'uncommon',
+    rarity: 'common',
     iconKey: 'dice',
-    tags: ['gamble', 'clover', 'machine'],
-    baseShopCoinPrice: 55,
-    baseCoins: 12,
+    tags: ['gamble', 'gold'],
+    baseShopCoinPrice: 45,
+    baseCoins: 65,
     hooks: {
       ON_TILE_LAND: (ctx) => {
         const { tile } = ctx.payload;
-        const effects: GameEffect[] = [];
-        if (tile.permanentBonusMult > 0) {
-          effects.push({ type: 'ADD_TURN_MULT', delta: round2(tile.permanentBonusMult) });
-        }
-
-        if (ctx.rng.rollChance(0.25)) {
+        const effects: GameEffect[] = [{ type: 'LOSE_COINS', amount: 8 }];
+        if (ctx.rng.rollChance(0.05)) {
           effects.push(
-            { type: 'ADD_COINS', amount: calcScaledTileCoins(90, tile), applyMultiplier: true },
-            { type: 'ADD_TICKETS', amount: 2 },
-            { type: 'EMIT_CALLOUT', message: '777 JACKPOT!!', tone: 'jackpot' },
+            { type: 'ADD_COINS', amount: 220 * tile.level, applyMultiplier: true },
+            { type: 'ADD_TICKETS', amount: 1 },
+            { type: 'EMIT_CALLOUT', message: '777 JACKPOT', tone: 'jackpot' },
           );
-        } else if (ctx.rng.rollChance(0.55)) {
+        } else if (ctx.rng.rollChance(0.3)) {
           effects.push(
-            { type: 'ADD_TURN_MULT', delta: round2(0.5 * tile.level) },
-            { type: 'ADD_COINS', amount: calcScaledTileCoins(36, tile), applyMultiplier: true },
-            { type: 'EMIT_CALLOUT', message: 'SLOT HIT!', tone: 'positive' },
+            { type: 'ADD_COINS', amount: 65 * tile.level, applyMultiplier: true },
           );
         } else {
-          effects.push(
-            { type: 'ADD_COINS', amount: calcScaledTileCoins(12, tile), applyMultiplier: true },
-            { type: 'EMIT_CALLOUT', message: 'NEAR MISS...', tone: 'neutral' },
-          );
+          effects.push({ type: 'EMIT_CALLOUT', message: 'BLANK', tone: 'neutral' });
         }
         return effects;
       },
@@ -248,137 +189,80 @@ export const synergyTiles: readonly TileDefinition[] = [
   },
   {
     id: 'tile_lucky_seven_vault',
-    name: 'ラッキーセブン金庫',
-    description:
-      '停止時、+21🪙×Lv＆倍率+0.35x×Lv（7/14/21番配置なら共鳴で+21🪙×Lv追加）！さらに出目合計7や7歩移動で停止すると大解錠：+77🪙×Lv＆ターン倍率×1.7＆+1🎟️！',
-    category: 'gamble',
+    name: '7番金庫',
+    description: '停止：歩数が7か奇数なら +38🪙、偶数なら閉鎖(0)',
+    flavorText: '西洋数秘術で7は完全数とされる。偶数の振動ではダイヤルが噛み合わない。',
+    category: 'coin',
     rarity: 'rare',
-    iconKey: 'vault',
-    tags: ['lucky_7', 'gold', 'gamble'],
-    baseShopCoinPrice: 80,
-    baseCoins: 21,
-    baseMult: 0.35,
+    iconKey: 'star',
+    tags: ['lucky_7', 'odd', 'gold'],
+    baseShopCoinPrice: 70,
+    baseCoins: 38,
     hooks: {
       ON_TILE_LAND: (ctx) => {
-        const { tile, stepsMoved, roll } = ctx.payload;
-        const isSevenSlot = tile.index > 0 && tile.index % 7 === 0;
-        const hasSevenRoll =
-          stepsMoved === 7 ||
-          (stepsMoved > 0 && stepsMoved % 7 === 0) ||
-          roll?.rawTotalSteps === 7 ||
-          Boolean(roll?.combos.includes('lucky_seven')) ||
-          Boolean(roll?.individualRolls.some((r) => r.effectiveSteps === 7 || r.face.steps === 7));
-
-        let coins = calcScaledTileCoins(21, tile);
-        if (isSevenSlot) {
-          coins += 21 * tile.level;
-        }
-
-        const effects: GameEffect[] = [
-          { type: 'ADD_TURN_MULT', delta: calcScaledTileMult(0.35, tile) },
-        ];
-
-        if (hasSevenRoll) {
-          coins += 77 * tile.level;
-          effects.push(
+        const { tile, stepsMoved } = ctx.payload;
+        if (stepsMoved === 7) {
+          return [
             { type: 'MULTIPLY_TURN_MULT', factor: 1.7 },
-            { type: 'ADD_COINS', amount: coins, applyMultiplier: true },
-            { type: 'ADD_TICKETS', amount: 1 },
-            { type: 'EMIT_CALLOUT', message: 'LUCKY 7 VAULT CRACKED!!', tone: 'jackpot' },
-          );
-        } else {
-          effects.push({ type: 'ADD_COINS', amount: coins, applyMultiplier: true });
+            { type: 'ADD_COINS', amount: calcScaledTileCoins(55, tile) },
+            { type: 'EMIT_CALLOUT', message: 'EXACT SEVEN', tone: 'jackpot' },
+          ];
         }
-
-        return effects;
+        if (stepsMoved % 2 === 1) {
+          return [{ type: 'ADD_COINS', amount: calcScaledTileCoins(38, tile) }];
+        }
+        return [{ type: 'EMIT_CALLOUT', message: 'LOCKED (EVEN)', tone: 'warning' }];
       },
     },
   },
   {
     id: 'tile_mirror_shrine',
-    name: '鏡の祭壇',
-    description:
-      '停止時、両隣マスの永続コインを+6🪙×Lv強化し、装備中の左端レリックと右端レリックをそれぞれ再発動させる！さらに倍率+0.3x×Lv＆+15🪙×Lv！',
-    category: 'multiplier',
+    name: '合わせ鏡',
+    description: '停止：両隣のマスを発動させる',
+    flavorText: '2枚の鏡を向かい合わせると虚像が無限に続く現象を利用した光学仕掛け。',
+    category: 'clover',
     rarity: 'epic',
-    iconKey: 'copy',
-    tags: ['chain', 'multiplier'],
-    baseShopCoinPrice: 100,
-    baseCoins: 15,
-    baseMult: 0.3,
+    iconKey: 'repeat',
+    tags: ['chain'],
+    baseShopCoinPrice: 95,
     hooks: {
       ON_TILE_LAND: (ctx) => {
-        const { tile } = ctx.payload;
-        const effects: GameEffect[] = [
-          { type: 'ADD_TURN_MULT', delta: calcScaledTileMult(0.3, tile) },
-          { type: 'ADD_COINS', amount: calcScaledTileCoins(15, tile), applyMultiplier: true },
-        ];
-
-        const neighbors = getAdjacentTiles(ctx.state.board.tiles, tile.index);
-        for (const neighbor of neighbors) {
-          effects.push({
-            type: 'UPGRADE_TILE',
-            targetTileInstanceId: neighbor.instanceId,
-            bonusCoinsDelta: 6 * tile.level,
-          });
-        }
-
-        if (ctx.triggerDepth <= 2 && ctx.state.player.relics.length > 0) {
-          const sorted = [...ctx.state.player.relics].sort((a, b) => a.slotIndex - b.slotIndex);
-          const firstRelic = sorted[0];
-          const lastRelic = sorted[sorted.length - 1];
-          effects.push({
-            type: 'RETRIGGER_RELIC',
-            targetRelicInstanceId: firstRelic.instanceId,
-            times: tile.level,
-          });
-          if (lastRelic.instanceId !== firstRelic.instanceId) {
-            effects.push({
-              type: 'RETRIGGER_RELIC',
-              targetRelicInstanceId: lastRelic.instanceId,
-              times: tile.level,
-            });
-          }
-          effects.push({ type: 'EMIT_CALLOUT', message: 'MIRROR ECHO!', tone: 'positive' });
-        }
-
-        return effects;
+        if (ctx.triggerDepth > 1) return [];
+        const neighbors = getAdjacentTiles(
+          ctx.state.board.tiles,
+          ctx.payload.tile.index,
+        );
+        return neighbors.map((n) => ({
+          type: 'RETRIGGER_TILE' as const,
+          targetTileInstanceId: n.instanceId,
+          times: 1,
+        }));
       },
     },
   },
   {
     id: 'tile_odd_even_reactor',
-    name: '奇偶リアクター',
-    description:
-      '停止時、移動歩数が「偶数」なら+30🪙×Lv＆ターン倍率+0.4x×Lv！「奇数」ならターン倍率×(1.4 + 0.15×(Lv-1))乗算＆+16🪙×Lv！',
+    name: '丁半盤',
+    description: '停止：偶数歩なら ×1.5、奇数歩なら +26🪙',
+    flavorText: '江戸時代の賭場で使われたサイコロ2個の合計が丁（偶数）か半（奇数）かを競う盆。',
     category: 'multiplier',
     rarity: 'uncommon',
-    iconKey: 'scale',
-    tags: ['odd', 'even', 'multiplier', 'machine'],
+    iconKey: 'dice',
+    tags: ['odd', 'even', 'gamble'],
     baseShopCoinPrice: 55,
-    baseCoins: 16,
-    baseMult: 0.4,
+    baseCoins: 26,
     hooks: {
       ON_TILE_LAND: (ctx) => {
         const { tile, stepsMoved } = ctx.payload;
         if (stepsMoved % 2 === 0) {
           return [
-            { type: 'ADD_TURN_MULT', delta: calcScaledTileMult(0.4, tile) },
-            { type: 'ADD_COINS', amount: calcScaledTileCoins(30, tile), applyMultiplier: true },
-            { type: 'EMIT_CALLOUT', message: 'EVEN CHARGE!', tone: 'positive' },
+            {
+              type: 'MULTIPLY_TURN_MULT',
+              factor: round2(1.5 + (tile.level - 1) * 0.2),
+            },
           ];
         }
-        const oddFactor = round2(1.4 + (tile.level - 1) * 0.15);
-        const effects: GameEffect[] = [];
-        if (tile.permanentBonusMult > 0) {
-          effects.push({ type: 'ADD_TURN_MULT', delta: round2(tile.permanentBonusMult) });
-        }
-        effects.push(
-          { type: 'MULTIPLY_TURN_MULT', factor: oddFactor },
-          { type: 'ADD_COINS', amount: calcScaledTileCoins(16, tile), applyMultiplier: true },
-          { type: 'EMIT_CALLOUT', message: `ODD SPARK ×${oddFactor}!`, tone: 'positive' },
-        );
-        return effects;
+        return [{ type: 'ADD_COINS', amount: calcScaledTileCoins(26, tile) }];
       },
     },
   },
