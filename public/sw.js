@@ -1,22 +1,24 @@
-const CACHE_NAME = 'clover-room-offline-v1';
-const PRECACHE_URLS = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/icon.svg',
-  '/assets/chloe/chloe_idle.jpg',
-  '/assets/chloe/chloe_smug.jpg',
-  '/assets/chloe/chloe_flustered.jpg',
-  '/assets/chloe/chloe_shop.jpg',
-  '/assets/chloe/chloe_bonus_idle.jpg',
-  '/assets/chloe/chloe_bonus_smug.jpg',
-  '/assets/chloe/chloe_bonus_flustered.jpg',
-  '/assets/chloe/chloe_bonus_shop.jpg',
+const CACHE_NAME = 'clover-room-offline-v2';
+const PRECACHE_REL_PATHS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icon.svg',
+  './assets/chloe/chloe_idle.jpg',
+  './assets/chloe/chloe_smug.jpg',
+  './assets/chloe/chloe_flustered.jpg',
+  './assets/chloe/chloe_shop.jpg',
+  './assets/chloe/chloe_bonus_idle.jpg',
+  './assets/chloe/chloe_bonus_smug.jpg',
+  './assets/chloe/chloe_bonus_flustered.jpg',
+  './assets/chloe/chloe_bonus_shop.jpg',
 ];
 
 self.addEventListener('install', (event) => {
+  const scope = self.registration.scope;
+  const urls = PRECACHE_REL_PATHS.map((rel) => new URL(rel, scope).toString());
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)),
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(urls)),
   );
   self.skipWaiting();
 });

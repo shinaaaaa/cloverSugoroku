@@ -13,20 +13,23 @@ export interface ChloeDialogueEntry {
   readonly text: string;
 }
 
+const ASSET_BASE =
+  (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+
 export const CHLOE_PORTRAIT_URLS: Readonly<Record<ChloeExpression, string>> = {
-  idle: '/assets/chloe/chloe_idle.jpg',
-  smug: '/assets/chloe/chloe_smug.jpg',
-  flustered: '/assets/chloe/chloe_flustered.jpg',
-  shop: '/assets/chloe/chloe_shop.jpg',
+  idle: `${ASSET_BASE}assets/chloe/chloe_idle.jpg`,
+  smug: `${ASSET_BASE}assets/chloe/chloe_smug.jpg`,
+  flustered: `${ASSET_BASE}assets/chloe/chloe_flustered.jpg`,
+  shop: `${ASSET_BASE}assets/chloe/chloe_shop.jpg`,
 };
 
 export const CHLOE_BONUS_PORTRAIT_URLS: Readonly<
   Record<ChloeExpression, string>
 > = {
-  idle: '/assets/chloe/chloe_bonus_idle.jpg',
-  smug: '/assets/chloe/chloe_bonus_smug.jpg',
-  flustered: '/assets/chloe/chloe_bonus_flustered.jpg',
-  shop: '/assets/chloe/chloe_bonus_shop.jpg',
+  idle: `${ASSET_BASE}assets/chloe/chloe_bonus_idle.jpg`,
+  smug: `${ASSET_BASE}assets/chloe/chloe_bonus_smug.jpg`,
+  flustered: `${ASSET_BASE}assets/chloe/chloe_bonus_flustered.jpg`,
+  shop: `${ASSET_BASE}assets/chloe/chloe_bonus_shop.jpg`,
 };
 
 export function getChloePortraitUrl(
