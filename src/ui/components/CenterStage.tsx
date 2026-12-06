@@ -18,6 +18,8 @@ export const CenterStage: React.FC = () => {
   const displayRoundMult = useGameStore((s) => s.displayRoundMult);
   const displayRollsRemaining = useGameStore((s) => s.displayRollsRemaining);
   const displayRoll = useGameStore((s) => s.displayRoll);
+  const liveRollCoins = useGameStore((s) => s.liveRollCoins);
+  const liveRollPulseSeq = useGameStore((s) => s.liveRollPulseSeq);
   const lastRollCoinsDelta = useGameStore((s) => s.lastRollCoinsDelta);
   const targetingMode = useGameStore((s) => s.targetingMode);
   const dispatchAction = useGameStore((s) => s.dispatchAction);
@@ -28,6 +30,7 @@ export const CenterStage: React.FC = () => {
   const roundMult = displayRoundMult ?? round.roundMultiplier;
   const rollsRemaining = displayRollsRemaining ?? round.rollsRemaining;
   const shownRoll = displayRoll ?? gameState.lastRoll;
+  const shownRollCoins = liveRollCoins ?? lastRollCoinsDelta;
 
   const effectiveLuck =
     player.baseLuck + player.roundLuckBonus + player.turnLuckBonus;
@@ -53,45 +56,45 @@ export const CenterStage: React.FC = () => {
       {/* Left: Chloé Live Portrait & Dialogue */}
       <DealerPortrait />
 
-      {/* Right: Multiplier Readout, Dice Tray & Roll / Cashout Controls */}
+      {/* Right: Giant Roll Payout + Multiplier Readout, Dice Tray & Roll Controls */}
       <div className="action-stage-col">
         <div className="mult-neon-panel">
           <div className="mult-main-block">
-            <span className="mult-label">TURN MULTIPLIER</span>
+            <span className="mult-label">ROLL PAYOUT</span>
             <span
-              className={`mult-value ${turnMult >= 2.0 ? 'high-heat' : ''}`}
+              key={liveRollPulseSeq}
+              id="giant-roll-payout-counter"
+              className={`roll-payout-slam ${
+                shownRollCoins === null
+                  ? 'is-idle'
+                  : shownRollCoins < 0
+                    ? 'is-negative'
+                    : shownRollCoins >= round.targetCoins * 0.25
+                      ? 'is-jackpot'
+                      : ''
+              }`}
             >
-              ×{turnMult.toFixed(2)}
+              {shownRollCoins === null
+                ? '+0 🪙'
+                : shownRollCoins >= 0
+                  ? `+${formatNum(shownRollCoins)} 🪙`
+                  : `${formatNum(shownRollCoins)} 🪙`}
             </span>
           </div>
 
-          <div className="mult-sub-stats">
-            <div>
-              基礎倍率: <strong>×{roundMult.toFixed(2)}</strong>
+          <div className="mult-sub-stats" style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: '0.7rem', color: 'var(--ink-muted)' }}>
+              MULT
             </div>
-            <div>
-              幸運値 (LUCK): <strong>{effectiveLuck.toFixed(1)}</strong>
+            <div
+              className={`mult-value ${turnMult >= 2.0 ? 'high-heat' : ''}`}
+              style={{ fontSize: '1.55rem', lineHeight: 1.05 }}
+            >
+              ×{turnMult.toFixed(2)}
             </div>
-            <div>
-              周回数: <strong>{gameState.board.totalLapsCompleted}周</strong>
+            <div style={{ fontSize: '0.68rem', marginTop: '2px' }}>
+              基礎 ×{roundMult.toFixed(2)} · 幸運 {effectiveLuck.toFixed(1)}
             </div>
-            {lastRollCoinsDelta !== null && (
-              <div>
-                直近1振り:{' '}
-                <strong
-                  style={{
-                    color:
-                      lastRollCoinsDelta >= 0
-                        ? 'var(--amber-bright)'
-                        : 'var(--crimson-neon)',
-                  }}
-                >
-                  {lastRollCoinsDelta >= 0
-                    ? `+${formatNum(lastRollCoinsDelta)}🪙`
-                    : `${formatNum(lastRollCoinsDelta)}🪙`}
-                </strong>
-              </div>
-            )}
           </div>
         </div>
 
@@ -137,8 +140,8 @@ export const CenterStage: React.FC = () => {
             {shownRoll ? (
               <>
                 <span className="steps-total-pill">
-                  移動 {shownRoll.direction === -1 ? '逆走 ' : ''}
-                  {shownRoll.finalTotalSteps} マス
+                  {shownRoll.direction === -1 ? '逆走 ' : ''}
+                  {shownRoll.finalTotalSteps} 歩
                 </span>
                 {shownRoll.combos.map((combo) => (
                   <span key={combo} className="combo-badge-pill">
@@ -149,7 +152,7 @@ export const CenterStage: React.FC = () => {
               </>
             ) : (
               <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
-                ダイスを振って部屋を進む（残り {rollsRemaining} 回）
+                残り {rollsRemaining} ロール
               </span>
             )}
           </div>
@@ -168,9 +171,9 @@ export const CenterStage: React.FC = () => {
           >
             <span className="roll-cta-main">
               <Dices size={20} />
-              <span>{isPlayingEvents ? '連鎖集計中…' : 'ROLL DICE'}</span>
+              <span>{isPlayingEvents ? '集計中…' : 'ROLL DICE'}</span>
             </span>
-            <span className="roll-cta-count">残り {rollsRemaining} 回</span>
+            <span className="roll-cta-count">残り {rollsRemaining}</span>
           </button>
 
           {canEarlyCashout && (
@@ -181,12 +184,9 @@ export const CenterStage: React.FC = () => {
               onClick={() => {
                 void dispatchAction({ type: 'CASH_OUT_EARLY' });
               }}
-              title="残りロールを放棄して今すぐノルマを精算し、未使用ロール分のクローバーチケットを受け取る"
             >
               <Ticket size={16} />
-              <span>
-                早上がり精算（+{earlyCashoutTickets}🎟️ ボーナス獲得）
-              </span>
+              <span>早上がり精算（+{earlyCashoutTickets}🎟️）</span>
             </button>
           )}
         </div>

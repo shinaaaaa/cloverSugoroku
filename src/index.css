@@ -1903,17 +1903,107 @@ button:disabled {
   position: absolute;
   transform: translate(-50%, -50%);
   font-family: var(--font-mono);
-  font-weight: 800;
+  font-weight: 900;
+  letter-spacing: -0.02em;
   white-space: nowrap;
-  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.95);
-  animation: floatUpFade 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  -webkit-text-stroke: 1.5px rgba(5, 8, 6, 0.92);
+  text-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.92),
+    0 6px 18px rgba(0, 0, 0, 0.95);
+  animation: floatUpFade 1080ms cubic-bezier(0.18, 0.95, 0.3, 1) forwards;
+}
+
+.floating-vfx-item.size-sm {
+  font-size: 1.45rem;
+}
+
+.floating-vfx-item.size-md {
+  font-size: 2.15rem;
+}
+
+.floating-vfx-item.size-lg {
+  font-size: 3.15rem;
+  letter-spacing: -0.03em;
+}
+
+.floating-vfx-item.tone-coins {
+  color: #ffe074;
+  text-shadow:
+    0 3px 0 #422600,
+    0 0 22px rgba(245, 158, 11, 0.92),
+    0 8px 24px rgba(0, 0, 0, 0.95);
+}
+
+.floating-vfx-item.tone-loss {
+  color: #ff5c5c;
+  text-shadow:
+    0 3px 0 #3f0808,
+    0 0 20px rgba(220, 38, 38, 0.85),
+    0 8px 24px rgba(0, 0, 0, 0.95);
+}
+
+.floating-vfx-item.tone-mult {
+  color: #ffb042;
+  text-shadow:
+    0 3px 0 #451a03,
+    0 0 22px rgba(234, 88, 12, 0.9),
+    0 8px 24px rgba(0, 0, 0, 0.95);
+}
+
+.floating-vfx-item.tone-ticket {
+  color: #4ade80;
+  text-shadow:
+    0 3px 0 #052e16,
+    0 0 20px rgba(46, 196, 146, 0.85);
+}
+
+.floating-vfx-item.tone-retrigger,
+.floating-vfx-item.tone-info {
+  color: #f2d59b;
+}
+
+.roll-payout-slam {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 2.15rem;
+  font-weight: 900;
+  line-height: 1.05;
+  color: #ffe074;
+  text-shadow:
+    0 2px 0 #3b2204,
+    0 0 20px rgba(245, 158, 11, 0.72);
+  animation: coinSlamPop 210ms cubic-bezier(0.2, 1.35, 0.4, 1);
+}
+
+.roll-payout-slam.is-idle {
+  color: var(--ink-dim);
+  text-shadow: none;
+  animation: none;
+}
+
+.roll-payout-slam.is-negative {
+  color: #ff5c5c;
+  text-shadow: 0 0 18px rgba(220, 38, 38, 0.75);
+}
+
+.roll-payout-slam.is-jackpot {
+  font-size: 2.45rem;
+  color: #fff3a8;
+  text-shadow:
+    0 2px 0 #451a03,
+    0 0 28px rgba(251, 191, 36, 0.98);
+}
+
+@keyframes coinSlamPop {
+  0% { transform: scale(1.32); }
+  100% { transform: scale(1); }
 }
 
 @keyframes floatUpFade {
-  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.75); }
-  18% { opacity: 1; transform: translate(-50%, -8px) scale(1.08); }
-  80% { opacity: 1; transform: translate(-50%, -32px) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -46px) scale(0.94); }
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.65); }
+  16% { opacity: 1; transform: translate(-50%, -10px) scale(1.18); }
+  78% { opacity: 1; transform: translate(-50%, -38px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -56px) scale(0.94); }
 }
 
 .vfx-banner-cutin {

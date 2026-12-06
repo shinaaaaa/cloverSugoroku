@@ -3,7 +3,6 @@ import { BookOpen, CornerUpLeft, X } from 'lucide-react';
 import { useGameStore } from '../../store/useGameStore';
 import {
   getRarityLabel,
-  getSynergyTagLabel,
   getTileModifierInfo,
 } from '../utils/iconMapper';
 import { CenterStage } from './CenterStage';
@@ -250,13 +249,20 @@ export const SugorokuBoard: React.FC = () => {
             )}
           </div>
 
-          <div className="tag-pill-list">
-            {inspectedDef.tags.map((t) => (
-              <span key={t} className="synergy-tag-pill">
-                {getSynergyTagLabel(t)}
-              </span>
-            ))}
-          </div>
+          {inspectedDef.flavorText && (
+            <div
+              style={{
+                maxWidth: '340px',
+                fontSize: '0.68rem',
+                color: 'var(--ink-dim)',
+                fontStyle: 'italic',
+                textAlign: 'right',
+                lineHeight: 1.35,
+              }}
+            >
+              {inspectedDef.flavorText}
+            </div>
+          )}
         </div>
       )}
     </section>

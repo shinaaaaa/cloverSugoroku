@@ -107,7 +107,7 @@ export const App: React.FC = () => {
                 >
                   <Volume2 size={14} color="var(--clover-bright)" />
                   <span>
-                    サウンド自動合成（重低音クラブビート × 16bitファンク）・完全オフライン対応
+                    サウンド自動合成（重低音クラブビート × ダークEDM）・完全オフライン対応
                   </span>
                 </div>
 

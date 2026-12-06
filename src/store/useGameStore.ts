@@ -130,6 +130,8 @@ interface GameStoreState {
   readonly activeTriggeredRelicId: RelicInstanceId | null;
   readonly mutatedTileIndex: number | null;
   readonly lastRollCoinsDelta: number | null;
+  readonly liveRollCoins: number | null;
+  readonly liveRollPulseSeq: number;
 
   // Upper-Trip Dopamine Visual State (0.0 .. 1.0)
   readonly tripDose: number;
@@ -306,9 +308,9 @@ function getEventBaseDelayMs(event: PresentationEvent): number {
  * 大きなコイン獲得を複数の小刻みなチャンクに分割して連続チャイム・数字ポップアップを鳴らす。
  */
 function splitCoinGainIntoBursts(totalGain: number): number[] {
-  if (totalGain < 24) return [totalGain];
+  if (totalGain < 12) return [totalGain];
   const burstCount =
-    totalGain >= 400 ? 7 : totalGain >= 150 ? 5 : totalGain >= 60 ? 4 : 3;
+    totalGain >= 300 ? 8 : totalGain >= 100 ? 6 : totalGain >= 36 ? 4 : 3;
   const baseChunk = Math.floor(totalGain / burstCount);
   const remainder = totalGain - baseChunk * burstCount;
   const chunks: number[] = [];
@@ -384,6 +386,8 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     activeTriggeredRelicId: null,
     mutatedTileIndex: null,
     lastRollCoinsDelta: null,
+    liveRollCoins: null,
+    liveRollPulseSeq: 0,
 
     tripDose: 0.08,
 
@@ -457,6 +461,8 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         activeTriggeredRelicId: null,
         mutatedTileIndex: null,
         lastRollCoinsDelta: null,
+        liveRollCoins: null,
+        liveRollPulseSeq: 0,
         tripDose: 0.08,
         targetingMode: { kind: 'none' },
         selectedTileIndex: fresh.nextState.player.positionIndex,
@@ -566,7 +572,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       const token = get().playbackRunToken;
       const isRollAction = action.type === 'ROLL_DICE';
 
-      set({
+      set((s) => ({
         isPlayingEvents: true,
         isDiceSpinning: isRollAction,
         displayPositionIndex: prevState.player.positionIndex,
@@ -578,7 +584,8 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           ? Math.max(0, prevState.round.rollsRemaining - 1)
           : prevState.round.rollsRemaining,
         displayRoll: prevState.lastRoll ?? null,
-      });
+        liveRollCoins: isRollAction ? 0 : s.liveRollCoins,
+      }));
 
       if (isRollAction) {
         const factor = getSpeedFactor(get().playbackSpeed);
@@ -587,6 +594,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
       let comboStep = 0;
       let rollCoinsAccumulator = 0;
+      let runningRollGain = 0;
       let peakTurnMultInRoll = prevState.round.turnMultiplier;
       let spokeSpecificLandLine = false;
 
@@ -625,7 +633,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           ev.type === 'COINS_CHANGED' &&
           ev.delta > 0 &&
           currentSpeed !== 'SKIP' &&
-          ev.delta >= 24
+          ev.delta >= 12
         ) {
           rollCoinsAccumulator += ev.delta;
           const chunks = splitCoinGainIntoBursts(ev.delta);
@@ -635,14 +643,19 @@ export const useGameStore = create<GameStoreState>((set, get) => {
             get().displayPositionIndex ?? prevState.player.positionIndex,
           );
           const isBig =
-            ev.delta >= Math.max(60, prevState.round.targetCoins * 0.25);
+            ev.delta >= Math.max(40, prevState.round.targetCoins * 0.2);
 
           for (let i = 0; i < chunks.length; i++) {
             if (get().playbackRunToken !== token) return false;
             const cVal = chunks[i];
             runningTotal += cVal;
+            runningRollGain += cVal;
             comboStep += 1;
-            set({ displayCoins: runningTotal });
+            set((s) => ({
+              displayCoins: runningTotal,
+              liveRollCoins: runningRollGain,
+              liveRollPulseSeq: s.liveRollPulseSeq + 1,
+            }));
 
             try {
               soundController.setComboIntensity(Math.min(1, comboStep / 8));
@@ -666,7 +679,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
               tone: 'coins',
               xPercent: baseCoords.xPercent + (i - chunks.length / 2) * 1.9,
               yPercent: baseCoords.yPercent - i * 1.8,
-              size: isFinalChunk && isBig ? 'lg' : 'sm',
+              size: isFinalChunk ? (isBig ? 'lg' : 'md') : 'sm',
             });
 
             if (isFinalChunk && isBig) {
@@ -788,10 +801,16 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           }
 
           case 'COINS_CHANGED': {
-            set({ displayCoins: ev.newTotal });
             if (ev.source.kind !== 'system') {
               rollCoinsAccumulator += ev.delta;
+              runningRollGain += ev.delta;
             }
+            set((s) => ({
+              displayCoins: ev.newTotal,
+              liveRollCoins:
+                ev.source.kind !== 'system' ? runningRollGain : s.liveRollCoins,
+              liveRollPulseSeq: s.liveRollPulseSeq + 1,
+            }));
             if (ev.delta !== 0) {
               const coords = computeSourceCoords(
                 ev.source,
@@ -801,7 +820,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
                 text: `${ev.delta > 0 ? `+${ev.delta}` : ev.delta}🪙`,
                 tone: ev.delta > 0 ? 'coins' : 'loss',
                 ...coords,
-                size: ev.delta < 0 ? 'md' : 'sm',
+                size: Math.abs(ev.delta) >= 25 ? 'lg' : 'md',
               });
               if (ev.delta < 0) {
                 triggerShake('light');
@@ -1046,6 +1065,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         activeTriggeredTileIndex: null,
         activeTriggeredRelicId: null,
         mutatedTileIndex: null,
+        liveRollCoins: null,
         lastRollCoinsDelta: isRollAction ? rollCoinsAccumulator : s.lastRollCoinsDelta,
         selectedTileIndex:
           nextState.player.positionIndex !== prevState.player.positionIndex

@@ -5,7 +5,6 @@ import {
   formatNum,
   GameIcon,
   getRarityLabel,
-  getSynergyTagLabel,
 } from '../utils/iconMapper';
 
 export const RewardDraftOverlay: React.FC = () => {
@@ -188,22 +187,28 @@ export const RewardDraftOverlay: React.FC = () => {
 
                     <p
                       style={{
-                        fontSize: '0.75rem',
-                        color: 'var(--ink-parchment)',
+                        fontSize: '0.78rem',
+                        color: 'var(--ink-ivory)',
                         lineHeight: 1.45,
-                        margin: '0 0 8px',
+                        margin: '0 0 6px',
                       }}
                     >
                       {def.description}
                     </p>
 
-                    <div className="tag-pill-list">
-                      {def.tags.map((t) => (
-                        <span key={t} className="synergy-tag-pill">
-                          {getSynergyTagLabel(t)}
-                        </span>
-                      ))}
-                    </div>
+                    {def.flavorText && (
+                      <p
+                        style={{
+                          fontSize: '0.68rem',
+                          color: 'var(--ink-dim)',
+                          fontStyle: 'italic',
+                          lineHeight: 1.4,
+                          margin: 0,
+                        }}
+                      >
+                        {def.flavorText}
+                      </p>
+                    )}
                   </div>
 
                   <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>

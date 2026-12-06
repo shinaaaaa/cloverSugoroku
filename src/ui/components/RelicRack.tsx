@@ -38,7 +38,7 @@ export const RelicRack: React.FC = () => {
         <h2 className="panel-title">
           RELICS ({relics.length} / {maxRelicSlots})
         </h2>
-        <span className="panel-hint">左(1)→右の順で発動（＋加算は左、×乗算は右）</span>
+        <span className="panel-hint">1 → {maxRelicSlots}</span>
       </div>
 
       {relics.length === 0 ? (

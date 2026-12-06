@@ -33,9 +33,7 @@ export const DiceLoadoutPanel: React.FC = () => {
           DICE ({equippedDice.length} / {maxEquippedDice})
         </h2>
         <span className="panel-hint">
-          {isTargetingDice
-            ? '強化するダイスをクリック！'
-            : '複数装備でゾロ目・7の役が成立'}
+          {isTargetingDice ? '対象を選択' : '6 FACES'}
         </span>
       </div>
 
