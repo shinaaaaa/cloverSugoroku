@@ -1,4 +1,4 @@
-import type { GameEffect, RoundModifier, RoundModifierId } from '../../types/game';
+import type { GameEffect, RoundModifier, RoundModifierId } from '../types/game';
 import { toRecordById } from './helpers';
 
 export const allRoundModifiers: readonly RoundModifier[] = [
