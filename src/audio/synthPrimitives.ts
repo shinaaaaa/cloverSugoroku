@@ -193,20 +193,18 @@ export function triggerIndustrialKick(
     clickOsc.stop(time + 0.024);
   }
 
-  // --- 擬似サイドチェイン・ダッキング（「ズン・ドコ」のうねりを生む核） ---
+  // --- EDM サイドチェイン・ダッキング（重くうねるクラブポンプ感） ---
   if (duckingGainParam) {
-    const duckDepth = mode === 'boss' ? 0.22 : mode === 'muffled' ? 0.34 : 0.27;
+    const duckDepth = mode === 'boss' ? 0.12 : mode === 'muffled' ? 0.24 : 0.15;
     duckingGainParam.cancelScheduledValues(time);
     duckingGainParam.setValueAtTime(1.0, time);
-    duckingGainParam.linearRampToValueAtTime(duckDepth, time + 0.008);
-    duckingGainParam.exponentialRampToValueAtTime(1.0, time + 0.145);
+    duckingGainParam.linearRampToValueAtTime(duckDepth, time + 0.006);
+    duckingGainParam.exponentialRampToValueAtTime(1.0, time + 0.19);
   }
 }
 
 /**
- * 2. ゴリゴリの歪みノコギリ波 × FMスラップ・ファンクベース
- * キック裏（16分ウラ）のオクターブスラップでフィルターとFM変調が鋭く弾け、
- * 「ズン・ドコ・ズン・ドコ」のインダストリアル・ファンクグルーヴを作る。
+ * 2. EDM ベースハウス／エレクトロ・ユニゾンノコギリ波＋純サブサインベース
  */
 export function triggerFunkSlapBass(
   ctx: BaseAudioContext,
@@ -223,15 +221,15 @@ export function triggerFunkSlapBass(
 ): void {
   const res = getSynthResources(ctx);
   const freq = midiToFreq(midiNote);
-  const vel = clamp(options.velocity ?? 0.85, 0, 1.3, 0.85);
+  const vel = clamp(options.velocity ?? 0.88, 0, 1.3, 0.88);
   const accent = options.accent ?? false;
   const slapPop = options.slapPop ?? false;
   const gritMode = options.gritMode ?? 'funk';
 
-  // キャリア（ノコギリ波で太い倍音）＋ サブオシレータ（矩形波で芯を補強）
-  const carrier = ctx.createOscillator();
+  // ユニゾン・デチューン Sawtooth 2基 ＋ 重低音 Sine サブベース
+  const sawA = ctx.createOscillator();
+  const sawB = ctx.createOscillator();
   const subOsc = ctx.createOscillator();
-  // FMモジュレータ（スラップの金属的なアタック倍音を付与）
   const fmMod = ctx.createOscillator();
   const fmModGain = ctx.createGain();
 
@@ -239,54 +237,59 @@ export function triggerFunkSlapBass(
   const shaper = ctx.createWaveShaper();
   const ampGain = ctx.createGain();
 
-  carrier.type = 'sawtooth';
-  carrier.frequency.setValueAtTime(freq, time);
+  sawA.type = 'sawtooth';
+  sawB.type = 'sawtooth';
+  sawA.frequency.setValueAtTime(freq, time);
+  sawB.frequency.setValueAtTime(freq, time);
+  sawA.detune.setValueAtTime(-14, time);
+  sawB.detune.setValueAtTime(14, time);
+
   if (slapPop) {
-    // プル/スラップ特有の瞬間ピッチベンドダウン
-    carrier.frequency.setValueAtTime(freq * 1.18, time);
-    carrier.frequency.exponentialRampToValueAtTime(freq, time + 0.022);
+    sawA.frequency.setValueAtTime(freq * 1.15, time);
+    sawA.frequency.exponentialRampToValueAtTime(freq, time + 0.024);
+    sawB.frequency.setValueAtTime(freq * 1.15, time);
+    sawB.frequency.exponentialRampToValueAtTime(freq, time + 0.024);
   }
 
-  subOsc.type = 'square';
+  subOsc.type = 'sine';
   subOsc.frequency.setValueAtTime(freq, time);
   const subGain = ctx.createGain();
-  subGain.gain.setValueAtTime(gritMode === 'shop' ? 0.45 : 0.28, time);
+  subGain.gain.setValueAtTime(gritMode === 'shop' ? 0.62 : 0.52, time);
 
-  // FMスラップアタック（キャリア周波数の2倍音で瞬間変調）
+  // EDM Donk / Bass-House FM アタック
   fmMod.type = 'sine';
-  fmMod.frequency.setValueAtTime(freq * (gritMode === 'acid_boss' ? 1.5 : 2.0), time);
+  fmMod.frequency.setValueAtTime(freq * (gritMode === 'acid_boss' ? 2.0 : 3.0), time);
   const fmPeak =
-    (slapPop ? 2.6 : accent ? 1.7 : 0.9) *
+    (slapPop ? 2.8 : accent ? 1.9 : 1.1) *
     freq *
-    (gritMode === 'shop' ? 0.45 : gritMode === 'acid_boss' ? 1.35 : 1.0);
+    (gritMode === 'shop' ? 0.4 : gritMode === 'acid_boss' ? 1.4 : 1.05);
   fmModGain.gain.setValueAtTime(fmPeak, time);
-  fmModGain.gain.exponentialRampToValueAtTime(Math.max(8, freq * 0.15), time + 0.065);
+  fmModGain.gain.exponentialRampToValueAtTime(Math.max(6, freq * 0.1), time + 0.055);
 
-  // レゾナント・ローパスフィルター（ワウ／アシッド・エンベロープ）
   filter.type = 'lowpass';
   filter.Q.setValueAtTime(
-    gritMode === 'acid_boss' ? 8.5 : accent || slapPop ? 4.4 : 2.6,
+    gritMode === 'acid_boss' ? 7.2 : accent || slapPop ? 3.8 : 2.2,
     time
   );
   const cutoffPeak =
     gritMode === 'shop'
       ? accent
-        ? 1150
-        : 760
+        ? 1050
+        : 680
       : gritMode === 'acid_boss'
         ? accent || slapPop
-          ? 4200
-          : 2300
+          ? 4400
+          : 2400
         : slapPop
-          ? 3400
+          ? 3600
           : accent
-            ? 2500
-            : 1450;
-  const cutoffFloor = gritMode === 'shop' ? 180 : gritMode === 'acid_boss' ? 290 : 230;
+            ? 2700
+            : 1650;
+  const cutoffFloor = gritMode === 'shop' ? 150 : gritMode === 'acid_boss' ? 250 : 190;
   filter.frequency.setValueAtTime(cutoffPeak, time);
   filter.frequency.exponentialRampToValueAtTime(
     cutoffFloor,
-    time + Math.min(duration * 0.85, 0.15)
+    time + Math.min(duration * 0.85, 0.16)
   );
 
   shaper.curve =
@@ -297,30 +300,34 @@ export function triggerFunkSlapBass(
         : res.industrialGritCurve;
   shaper.oversample = '2x';
 
-  const peakAmp = 0.44 * vel * (accent ? 1.15 : 0.95);
   const stopTime = time + Math.max(0.035, duration);
+  const peakAmp = 0.36 * vel * (accent ? 1.15 : 0.96);
   ampGain.gain.setValueAtTime(0.0001, time);
   ampGain.gain.linearRampToValueAtTime(peakAmp, time + 0.004);
-  ampGain.gain.setValueAtTime(peakAmp * 0.85, time + 0.018);
+  ampGain.gain.setValueAtTime(peakAmp * 0.86, time + 0.018);
   ampGain.gain.exponentialRampToValueAtTime(0.0001, stopTime);
 
   fmMod.connect(fmModGain);
-  fmModGain.connect(carrier.frequency);
+  fmModGain.connect(sawA.frequency);
+  fmModGain.connect(sawB.frequency);
 
-  carrier.connect(filter);
-  subOsc.connect(subGain);
-  subGain.connect(filter);
-
+  sawA.connect(filter);
+  sawB.connect(filter);
   filter.connect(shaper);
   shaper.connect(ampGain);
+
+  // サブサインは歪ませずクリーンにローを支える
+  subOsc.connect(subGain);
+  subGain.connect(ampGain);
   ampGain.connect(dest);
 
   fmMod.start(time);
-  carrier.start(time);
+  sawA.start(time);
+  sawB.start(time);
   subOsc.start(time);
-
   fmMod.stop(stopTime + 0.01);
-  carrier.stop(stopTime + 0.01);
+  sawA.stop(stopTime + 0.01);
+  sawB.stop(stopTime + 0.01);
   subOsc.stop(stopTime + 0.01);
 }
 
@@ -388,7 +395,7 @@ export function triggerClubSnareClap(
 }
 
 /**
- * 4. 16分シンコペーション・ハイハット（クローズド／オープン）
+ * 4. 909 クラブ EDM ハイハット（クローズド／オープン）
  */
 export function triggerHiHat(
   ctx: BaseAudioContext,
@@ -400,41 +407,31 @@ export function triggerHiHat(
   const res = getSynthResources(ctx);
   const vel = clamp(velocity, 0, 1.2, 0.7);
 
-  // ホワイトノイズ＋メタリックLFSRノイズのブレンドでチップ×クラブの質感を両立
   const whiteSrc = ctx.createBufferSource();
   whiteSrc.buffer = res.whiteNoiseBuffer;
 
-  const metalSrc = ctx.createBufferSource();
-  metalSrc.buffer = res.metallicNoiseBuffer;
-
   const hpFilter = ctx.createBiquadFilter();
   hpFilter.type = 'highpass';
-  hpFilter.frequency.setValueAtTime(open ? 6800 : 8200, time);
-  hpFilter.Q.setValueAtTime(1.4, time);
+  hpFilter.frequency.setValueAtTime(open ? 7400 : 9200, time);
+  hpFilter.Q.setValueAtTime(1.1, time);
 
   const amp = ctx.createGain();
-  const dur = open ? 0.165 : 0.038;
-  const peak = (open ? 0.22 : 0.17) * vel;
+  const dur = open ? 0.19 : 0.042;
+  const peak = (open ? 0.24 : 0.16) * vel;
 
   amp.gain.setValueAtTime(0.0001, time);
   amp.gain.linearRampToValueAtTime(peak, time + 0.002);
   amp.gain.exponentialRampToValueAtTime(0.0001, time + dur);
 
-  const metalMix = ctx.createGain();
-  metalMix.gain.setValueAtTime(0.38, time);
-
   whiteSrc.connect(hpFilter);
-  metalSrc.connect(metalMix);
-  metalMix.connect(hpFilter);
   hpFilter.connect(amp);
   amp.connect(dest);
 
   whiteSrc.start(time, 0, dur + 0.01);
-  metalSrc.start(time, 0, dur + 0.01);
 }
 
 /**
- * 5. 16bit チップチューン・パルスリード（デューティ比切替・ポルタメント・ビブラート対応）
+ * 5. EDM デチューン・スーパーソウ（Supersaw）プラック／リード
  */
 export function triggerChipLead(
   ctx: BaseAudioContext,
@@ -450,75 +447,65 @@ export function triggerChipLead(
     readonly octaveDouble?: boolean;
   } = {}
 ): void {
-  const res = getSynthResources(ctx);
-  const duty = options.duty ?? '25';
   const vel = clamp(options.velocity ?? 0.75, 0, 1.2, 0.75);
   const targetFreq = midiToFreq(midiNote);
-  const stopTime = time + Math.max(0.03, duration);
+  const stopTime = time + Math.max(0.035, duration);
 
-  const osc = ctx.createOscillator();
-  osc.setPeriodicWave(res.pulseWaves[duty]);
-
-  if (options.slideFromMidi !== undefined) {
-    osc.frequency.setValueAtTime(midiToFreq(options.slideFromMidi), time);
-    osc.frequency.exponentialRampToValueAtTime(
-      targetFreq,
-      time + Math.min(0.045, duration * 0.45)
-    );
-  } else {
-    // チップチューン特有の極短ピッチスナップ（1フレームだけ半音上から入る装飾感）
-    osc.frequency.setValueAtTime(targetFreq * 1.03, time);
-    osc.frequency.exponentialRampToValueAtTime(targetFreq, time + 0.012);
-  }
-
-  // ビブラートLFO（ロングトーン時に心地よく揺れる）
-  let lfo: OscillatorNode | null = null;
-  if (options.vibrato && duration >= 0.16) {
-    lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(6.5, time);
-    lfoGain.gain.setValueAtTime(0, time);
-    lfoGain.gain.linearRampToValueAtTime(targetFreq * 0.014, time + 0.09);
-    lfo.connect(lfoGain);
-    lfoGain.connect(osc.frequency);
-    lfo.start(time);
-    lfo.stop(stopTime + 0.01);
-  }
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  const brightCutoff = options.duty === '12.5' ? 6200 : 4800;
+  filter.frequency.setValueAtTime(brightCutoff, time);
+  filter.frequency.exponentialRampToValueAtTime(1150, stopTime);
+  filter.Q.setValueAtTime(2.4, time);
 
   const amp = ctx.createGain();
-  const peak = 0.21 * vel;
+  const peak = 0.115 * vel;
   amp.gain.setValueAtTime(0.0001, time);
   amp.gain.linearRampToValueAtTime(peak, time + 0.004);
-  amp.gain.exponentialRampToValueAtTime(peak * 0.68, time + Math.min(0.07, duration * 0.5));
+  amp.gain.exponentialRampToValueAtTime(peak * 0.62, time + Math.min(0.08, duration * 0.5));
   amp.gain.exponentialRampToValueAtTime(0.0001, stopTime);
 
-  osc.connect(amp);
+  filter.connect(amp);
   amp.connect(dest);
 
-  osc.start(time);
-  osc.stop(stopTime + 0.01);
+  const detunes = options.octaveDouble ? [-18, 0, 18] : [-13, 13];
+  for (const cents of detunes) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.detune.setValueAtTime(cents, time);
+    if (options.slideFromMidi !== undefined) {
+      osc.frequency.setValueAtTime(midiToFreq(options.slideFromMidi), time);
+      osc.frequency.exponentialRampToValueAtTime(
+        targetFreq,
+        time + Math.min(0.045, duration * 0.45)
+      );
+    } else {
+      osc.frequency.setValueAtTime(targetFreq, time);
+    }
+    osc.connect(filter);
+    osc.start(time);
+    osc.stop(stopTime + 0.01);
+  }
 
-  // Hype/サビ用の1オクターブ上三角波レイヤー（耳に痛くならずキラメキ倍増）
   if (options.octaveDouble) {
-    const triOsc = ctx.createOscillator();
-    const triGain = ctx.createGain();
-    triOsc.type = 'triangle';
-    triOsc.frequency.setValueAtTime(targetFreq * 2, time);
-    triGain.gain.setValueAtTime(0.0001, time);
-    triGain.gain.linearRampToValueAtTime(peak * 0.42, time + 0.005);
-    triGain.gain.exponentialRampToValueAtTime(0.0001, stopTime);
+    const topOsc = ctx.createOscillator();
+    const topGain = ctx.createGain();
+    topOsc.type = 'sawtooth';
+    topOsc.frequency.setValueAtTime(targetFreq * 2, time);
+    topOsc.detune.setValueAtTime(9, time);
+    topGain.gain.setValueAtTime(0.0001, time);
+    topGain.gain.linearRampToValueAtTime(peak * 0.48, time + 0.004);
+    topGain.gain.exponentialRampToValueAtTime(0.0001, stopTime);
 
-    triOsc.connect(triGain);
-    triGain.connect(dest);
-    triOsc.start(time);
-    triOsc.stop(stopTime + 0.01);
+    topOsc.connect(topGain);
+    topGain.connect(filter);
+    topOsc.start(time);
+    topOsc.stop(stopTime + 0.01);
   }
 }
 
 /**
- * 6. ファンキー・チップブラス／エレクトロコード・スタブ
- * マイナー9thやドリアン・コードのカッティングやショップの浮遊感コードを担当。
+ * 6. EDM スーパーソウ・コードスタブ／ディープハウスパッド
  */
 export function triggerChipChordStab(
   ctx: BaseAudioContext,
@@ -532,65 +519,56 @@ export function triggerChipChordStab(
   } = {}
 ): void {
   if (midiNotes.length === 0) return;
-  const res = getSynthResources(ctx);
   const style = options.style ?? 'funk_stab';
-  const vel = clamp(options.velocity ?? 0.7, 0, 1.2, 0.7);
-  const stopTime = time + Math.max(0.04, duration);
+  const vel = clamp(options.velocity ?? 0.72, 0, 1.2, 0.72);
+  const stopTime = time + Math.max(0.045, duration);
 
   const chordBus = ctx.createGain();
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
 
   if (style === 'lounge_pad') {
-    filter.frequency.setValueAtTime(1550, time);
-    filter.frequency.exponentialRampToValueAtTime(680, stopTime);
-    filter.Q.setValueAtTime(1.8, time);
+    filter.frequency.setValueAtTime(1750, time);
+    filter.frequency.exponentialRampToValueAtTime(620, stopTime);
+    filter.Q.setValueAtTime(1.5, time);
   } else if (style === 'boss_hit') {
-    filter.frequency.setValueAtTime(4200, time);
-    filter.frequency.exponentialRampToValueAtTime(950, stopTime);
-    filter.Q.setValueAtTime(3.2, time);
+    filter.frequency.setValueAtTime(5400, time);
+    filter.frequency.exponentialRampToValueAtTime(1100, stopTime);
+    filter.Q.setValueAtTime(3.0, time);
   } else {
-    // ファンキー・ブラススタブのワウ感
-    filter.frequency.setValueAtTime(900, time);
-    filter.frequency.exponentialRampToValueAtTime(3200, time + 0.022);
-    filter.frequency.exponentialRampToValueAtTime(980, stopTime);
-    filter.Q.setValueAtTime(2.4, time);
+    // EDM Future-House / Electro コードプラック
+    filter.frequency.setValueAtTime(4400, time);
+    filter.frequency.exponentialRampToValueAtTime(880, stopTime);
+    filter.Q.setValueAtTime(2.1, time);
   }
 
-  const perVoiceGain = (0.19 * vel) / Math.sqrt(midiNotes.length);
+  const perVoiceGain = (0.125 * vel) / Math.sqrt(midiNotes.length);
   chordBus.gain.setValueAtTime(0.0001, time);
   chordBus.gain.linearRampToValueAtTime(
     perVoiceGain,
-    time + (style === 'lounge_pad' ? 0.025 : 0.005)
+    time + (style === 'lounge_pad' ? 0.022 : 0.004)
   );
   chordBus.gain.exponentialRampToValueAtTime(0.0001, stopTime);
 
   chordBus.connect(filter);
   filter.connect(dest);
 
-  midiNotes.forEach((note, idx) => {
-    const osc = ctx.createOscillator();
-    if (style === 'lounge_pad') {
-      osc.setPeriodicWave(res.pulseWaves[idx % 2 === 0 ? '50' : '25']);
-    } else if (style === 'boss_hit') {
+  midiNotes.forEach((note) => {
+    for (const spread of [-12, 12]) {
+      const osc = ctx.createOscillator();
       osc.type = 'sawtooth';
-    } else {
-      osc.setPeriodicWave(res.pulseWaves['25']);
+      osc.frequency.setValueAtTime(midiToFreq(note), time);
+      osc.detune.setValueAtTime(spread, time);
+      osc.connect(chordBus);
+      osc.start(time);
+      osc.stop(stopTime + 0.01);
     }
-    // わずかなデチューンで16bitステレオコーラス風の広がりを作る
-    const detuneCents = (idx - (midiNotes.length - 1) / 2) * 5.5;
-    osc.frequency.setValueAtTime(midiToFreq(note), time);
-    osc.detune.setValueAtTime(detuneCents, time);
-
-    osc.connect(chordBus);
-    osc.start(time);
-    osc.stop(stopTime + 0.01);
   });
 }
 
 /**
- * 7. ドーパミン高速チップアルペジエーター（12.5% ナローパルス＋高域キラメキ）
- * `comboIntensity` に応じて32分音符まで加速し、倍率爆発時のトランス感を生む。
+ * 7. EDM トランス／レイヴ・ソウプラック・アルペジエーター
+ * `comboIntensity` が高まるほどローパスフィルターが大きく開き、高揚感を引き上げる。
  */
 export function triggerDopamineArpNote(
   ctx: BaseAudioContext,
@@ -603,41 +581,32 @@ export function triggerDopamineArpNote(
   const clIntensity = clamp(intensity, 0, 1, 0);
   if (clIntensity <= 0.01) return;
 
-  const res = getSynthResources(ctx);
-  const osc = ctx.createOscillator();
-  const amp = ctx.createGain();
-
-  osc.setPeriodicWave(res.pulseWaves['12.5']);
   const freq = midiToFreq(midiNote);
-  osc.frequency.setValueAtTime(freq, time);
+  const stopTime = time + Math.max(0.028, duration * 1.15);
 
-  const stopTime = time + Math.max(0.022, duration);
-  const peak = (0.045 + clIntensity * 0.135);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  const peakCutoff = 1500 + clIntensity * 5600;
+  filter.frequency.setValueAtTime(peakCutoff, time);
+  filter.frequency.exponentialRampToValueAtTime(650, stopTime);
+  filter.Q.setValueAtTime(2.6, time);
 
+  const amp = ctx.createGain();
+  const peak = 0.038 + clIntensity * 0.11;
   amp.gain.setValueAtTime(0.0001, time);
   amp.gain.linearRampToValueAtTime(peak, time + 0.002);
   amp.gain.exponentialRampToValueAtTime(0.0001, stopTime);
 
-  osc.connect(amp);
+  filter.connect(amp);
   amp.connect(dest);
 
-  osc.start(time);
-  osc.stop(stopTime + 0.008);
-
-  // 高コンボ時（intensity > 0.65）はさらに5度/オクターブ上のクリスタル倍音を極薄ブレンド
-  if (clIntensity > 0.65) {
-    const bellOsc = ctx.createOscillator();
-    const bellGain = ctx.createGain();
-    bellOsc.type = 'triangle';
-    bellOsc.frequency.setValueAtTime(freq * 2, time);
-    const bellPeak = (clIntensity - 0.65) * 0.16;
-    bellGain.gain.setValueAtTime(0.0001, time);
-    bellGain.gain.linearRampToValueAtTime(bellPeak, time + 0.002);
-    bellGain.gain.exponentialRampToValueAtTime(0.0001, time + Math.min(0.045, duration));
-
-    bellOsc.connect(bellGain);
-    bellGain.connect(dest);
-    bellOsc.start(time);
-    bellOsc.stop(time + Math.min(0.05, duration + 0.008));
+  for (const det of [-10, 10]) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, time);
+    osc.detune.setValueAtTime(det, time);
+    osc.connect(filter);
+    osc.start(time);
+    osc.stop(stopTime + 0.008);
   }
 }
